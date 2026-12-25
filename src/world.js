@@ -4,13 +4,13 @@ import { U, ATMO, patch, rep, sunTransmittance, fbm, noise2, smooth, lerp } from
 
 // Базовый «пакет вида». Канал, площадка и план переопределяют любые поля.
 export const LOOK = {
-  sun: { el: 28, az: 135, intensity: 3.2, color: null, shadowRadius: 45, shadowSize: 2048 },
+  sun: { el: 28, az: 135, intensity: 4.2, color: null, shadowRadius: 45, shadowSize: 2048 },
   sky: { zenith: null, horizon: null, brightness: 1, stars: 0, env: 1 },
   clouds: { cover: .45, density: .9, size: 2600, speed: 12, shadows: .6 },
-  fog: { density: .0009, falloff: .035, height: 0, uniform: .00012, color: null },
-  beams: { strength: 1, dust: .0035, height: 30, distance: 160 },
+  fog: { density: .0005, falloff: .035, height: 0, uniform: .00008, color: null },
+  beams: { strength: 1, dust: .002, height: 30, distance: 160 },
   lens: { distortion: .04, ca: .0018, edge: 3, vignette: .22, bloom: .06, halation: .085, streak: .05, ghosts: .008, shafts: 1.2, ao: 1.1 },
-  grade: { exposure: 1, contrast: .5, saturation: 1.1, black: .002, gamma: .97, shadows: [.9, .985, 1.1], highlights: [1.045, 1, .91], tint: [1, 1, 1], grain: .035, grainSize: 1.35 },
+  grade: { exposure: 1.75, contrast: .5, saturation: 1.1, black: .002, gamma: .97, shadows: [.9, .985, 1.1], highlights: [1.045, 1, .91], tint: [1, 1, 1], grain: .035, grainSize: 1.35 },
   shader: null, // путь к .glsl с функцией vec3 custom(vec3 col, vec2 uv, float t)
 };
 
