@@ -1,0 +1,1 @@
+{"name":"cine-engine","version":"0.1.0","private":true,"type":"module","scripts":{"edit":"node server.mjs","render":"node render.mjs"},"dependencies":{"@dimforge/rapier3d-compat":"^0.21.0","lil-gui":"^0.21.0","puppeteer-core":"^26.3.0","three":"^0.187.0"}}
