@@ -8,7 +8,7 @@ export const LOOK = {
   sky: { zenith: null, horizon: null, brightness: 1, stars: 0, env: 1 },
   clouds: { cover: .45, density: .9, size: 2600, speed: 12, shadows: .6, volume: false, live: false, base: 1250, thick: 5500, light: 1, detail: .4 }, // volume - объёмные; live - пересчитывать каждый кадр
   wind: { speed: 4, dir: 270, gust: .6 }, // м/с, азимут «куда дует», порывистость
-  fog: { density: .0005, falloff: .035, height: 0, uniform: .00008, color: null },
+  fog: { density: .0005, falloff: .035, height: 0, uniform: .00008, color: null, sun: 1 }, // sun - насколько дымка у солнца окрашена его цветом
   beams: { strength: 1, dust: .002, height: 30, distance: 160 },
   lens: { distortion: .04, ca: .0018, edge: 3, vignette: .22, bloom: .06, halation: .085, streak: .05, ghosts: .008, shafts: 1.2, ao: 1.1 },
   grade: { exposure: 1.75, contrast: .5, saturation: 1.1, black: .002, gamma: .97, shadows: [.9, .985, 1.1], highlights: [1.045, 1, .91], tint: [1, 1, 1], grain: .035, grainSize: 1.35, auto: 0, key: .5, adapt: 1.5 }, // auto - сила автоэкспозиции, key - целевая яркость, adapt - привыкание в секундах
@@ -58,7 +58,7 @@ export function applySky(L, time) {
   const zen = rgb(L.sky.zenith, [lerp(.05, .17, day), lerp(.08, .31, day), lerp(.17, .56, day)]);
   const hor = rgb(L.sky.horizon || L.fog.color, [lerp(.20, .58, day), lerp(.21, .66, day), lerp(.27, .75, day)]);
   U.uZen.value.fromArray(zen).multiplyScalar(b); U.uHor.value.fromArray(hor).multiplyScalar(b);
-  U.uHazeSun.value.fromArray(L.fog.color ? hor : col.map((c, i) => c * [1.04, 1, .97][i] * lerp(.75, 1, day))).multiplyScalar(b);
+  U.uHazeSun.value.fromArray(L.fog.color ? hor : col.map((c, i) => lerp(hor[i], c * [1.04, 1, .97][i] * lerp(.75, 1, day), L.fog.sun))).multiplyScalar(b);
   U.uFogP.value.set(L.fog.density, L.fog.falloff, L.fog.height, L.fog.uniform);
   U.uCloud.value.set(C.cover, C.density, C.size, C.speed); U.uCloudSh.value = C.shadows * C.density; U.uStars.value = L.sky.stars;
   U.uCloudV.value.set(C.volume ? Math.max(.001, smooth(0, .1, C.cover)) : 0, C.cover * .87 - .59 /* подобрано так, чтобы cover был долей закрытого неба */, C.size * 13, C.base); U.uCloudW.value.set(Math.sin(w), Math.cos(w)).multiplyScalar(C.speed * time);

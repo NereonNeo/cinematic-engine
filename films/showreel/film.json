@@ -13,26 +13,32 @@
    },
    "look": {
     "sun": {
-     "el": 5,
-     "az": 180,
+     "el": 7,
+     "az": 188,
      "shadowRadius": 40,
      "shadowSize": 4096
     },
     "sky": {
-     "env": 0.8
+     "env": 0.9,
+     "zenith": [0.055, 0.12, 0.34],
+     "horizon": [0.52, 0.43, 0.47]
     },
     "clouds": {
      "volume": true,
-     "cover": 0.5,
+     "cover": 0.46,
      "speed": 14,
-     "shadows": 0.3
+     "shadows": 0.3,
+     "light": 1.5,
+     "base": 1000,
+     "detail": 0.45
     },
     "fog": {
-     "density": 0.0004,
-     "uniform": 3e-05
+     "density": 0.0002,
+     "uniform": 1e-05,
+     "sun": 0.6
     },
     "beams": {
-     "dust": 0.0012,
+     "dust": 0.0006,
      "strength": 1,
      "height": 60,
      "distance": 300
@@ -42,7 +48,8 @@
      "dir": 250
     },
     "grade": {
-     "exposure": 1.5
+     "exposure": 1.55,
+     "contrast": 0.7
     }
    },
    "entities": [
@@ -51,7 +58,7 @@
      "type": "water",
      "size": [9000, 9000],
      "shore": false,
-     "waves": 0.05,
+     "waves": 0.06,
      "color": "#10181d",
      "reach": 40
     },
@@ -76,10 +83,10 @@
      "path": {
       "points": [
        [-20, 0, -6],
-       [40, 0, -6]
+       [70, 0, -6]
       ],
-      "t0": 18,
-      "t1": 60
+      "t0": 0,
+      "t1": 66
      },
      "anim": "march",
      "show": [18, 32]
@@ -135,15 +142,15 @@
      "balls": [
       {
        "t": 0.55,
-       "from": [16, 2.4, 13],
-       "vel": [-27, 2.6, -22],
-       "radius": 0.5
+       "from": [-19, 3, 8],
+       "vel": [30, 2.2, -11],
+       "radius": 0.45
       }
      ],
      "blasts": [
       {
        "t": 1.2,
-       "pos": [1.3, 1.6, 1.1],
+       "pos": [-0.9, 1.6, 1.9],
        "force": 15,
        "radius": 5
       }
@@ -153,7 +160,7 @@
      "id": "boom",
      "type": "particles",
      "preset": "blast",
-     "pos": [1.3, 1.5, 1.1],
+     "pos": [-0.9, 1.5, 1.9],
      "t0": 41.2,
      "count": 200,
      "alpha": 0.34,
@@ -163,7 +170,7 @@
      "id": "sparks",
      "type": "particles",
      "preset": "embers",
-     "pos": [1.3, 1.4, 1.1],
+     "pos": [-0.9, 1.5, 1.9],
      "t0": 41.2,
      "stop": 42.4,
      "count": 260,
@@ -176,7 +183,7 @@
      "id": "flash",
      "type": "light",
      "color": "#ffb469",
-     "pos": [2.2, 1.8, 2],
+     "pos": [-1.2, 1.9, 3.2],
      "intensity": {
       "keys": [
        [41.19, 0],
@@ -214,7 +221,7 @@
     "amp": 34,
     "scale": 300,
     "flat": 300,
-    "mountains": 950,
+    "mountains": 430,
     "lakes": [
      [0, 0, 300, 9]
     ],
@@ -225,20 +232,24 @@
      "el": 17,
      "az": 238,
      "shadowRadius": 70,
-     "shadowSize": 4096
+     "shadowSize": 4096,
+     "intensity": 5.5
     },
     "sky": {
      "env": 0.7
     },
     "clouds": {
      "volume": true,
-     "cover": 0.42
+     "cover": 0.4,
+     "light": 1.4
     },
     "fog": {
-     "density": 0.0005
+     "density": 0.00018,
+     "uniform": 3e-05,
+     "sun": 0.8
     },
     "beams": {
-     "dust": 0.0015,
+     "dust": 0.0006,
      "strength": 1.1,
      "height": 40,
      "distance": 220
@@ -248,7 +259,8 @@
      "dir": 60
     },
     "grade": {
-     "exposure": 1.45
+     "exposure": 1.6,
+     "contrast": 0.7
     }
    },
    "entities": [
@@ -368,26 +380,26 @@
    },
    "look": {
     "sun": {
-     "el": 19,
-     "az": 14,
+     "el": 25,
+     "az": 10,
      "shadowRadius": 42,
      "shadowSize": 4096,
-     "intensity": 5.5
+     "intensity": 7
     },
     "sky": {
-     "env": 0.45
+     "env": 1.1
     },
     "clouds": {
      "cover": 0.2,
      "shadows": 0
     },
     "fog": {
-     "density": 0.0012
+     "density": 0.0006
     },
     "beams": {
-     "dust": 0.014,
-     "strength": 1.7,
-     "height": 16,
+     "dust": 0.009,
+     "strength": 1.8,
+     "height": 20,
      "distance": 85
     },
     "wind": {
@@ -396,7 +408,7 @@
      "gust": 0.8
     },
     "grade": {
-     "exposure": 1.5
+     "exposure": 2.1
     }
    },
    "entities": [
@@ -419,18 +431,19 @@
      "id": "trees",
      "type": "scatter",
      "shape": "tree",
-     "count": 620,
-     "area": [3, 120],
-     "scale": [2, 3.8],
+     "count": 430,
+     "area": [4, 120],
+     "scale": [2.6, 4.6],
      "seed": 12,
      "avoid": [
-      [-1, -30, 3.2],
-      [-1, -24, 3.2],
-      [0, -18, 3.2],
-      [1.4, -12, 3.2],
-      [1, -6, 3.2],
-      [0, 0, 3.2],
-      [0, 6, 3.2]
+      [-1, -34, 5],
+      [-1, -28, 5],
+      [-0.5, -21, 5],
+      [1.4, -13, 5],
+      [1, -6, 5],
+      [0, 1, 5],
+      [0, 8, 5],
+      [0, 15, 4]
      ]
     },
     {
@@ -478,19 +491,19 @@
    "look": {
     "sun": {
      "el": {
-      "from": 24,
-      "to": 36
+      "from": 30,
+      "to": 40
      },
      "az": {
-      "from": 66,
-      "to": 96
+      "from": 70,
+      "to": 100
      },
      "shadowRadius": 58,
      "shadowSize": 4096,
-     "intensity": 7
+     "intensity": 12
     },
     "sky": {
-     "env": 0.16
+     "env": 0.5
     },
     "clouds": {
      "cover": 0,
@@ -501,13 +514,13 @@
      "uniform": 0
     },
     "beams": {
-     "dust": 0.02,
-     "strength": 1.5,
+     "dust": 0.013,
+     "strength": 2.4,
      "height": 400,
      "distance": 95
     },
     "grade": {
-     "exposure": 1.6
+     "exposure": 2.2
     }
    },
    "entities": [
@@ -515,9 +528,9 @@
      "id": "floor",
      "type": "floor",
      "size": [25, 104],
-     "color": "#34363b",
-     "rough": 0.05,
-     "mirror": 0.22,
+     "color": "#8a8378",
+     "rough": 0.07,
+     "mirror": 0.16,
      "tile": 2,
      "reach": 9
     },
@@ -548,7 +561,7 @@
     {
      "id": "wr",
      "type": "box",
-     "size": [1, 13, 5],
+     "size": [1, 13, 4],
      "pos": [12.5, 0, -48],
      "repeat": {
       "n": 13,
@@ -604,7 +617,7 @@
      "type": "light",
      "pos": [0, 6, -48],
      "color": "#ff9d4d",
-     "intensity": 420,
+     "intensity": 1100,
      "range": 60
     },
     {
@@ -827,25 +840,25 @@
      "id": "sweep",
      "type": "light",
      "spot": 11,
-     "pos": [-15, 7.5, -20],
+     "pos": [-13, 6.5, -24],
      "aim": {
       "keys": [
        [
         20,
-        [30, -9, 3]
+        [24, -6.5, 2]
        ],
        [
         25,
-        [15, -9, 30]
+        [9, -6.5, 26]
        ]
       ],
       "ease": "inout"
      },
      "color": "#dfeaff",
-     "intensity": 7000,
+     "intensity": 3800,
      "range": 90,
      "shadow": true,
-     "beam": 1.1,
+     "beam": 0.28,
      "show": [19, 40]
     },
     {
@@ -865,8 +878,8 @@
     {
      "id": "people",
      "type": "crowd",
-     "rows": 4,
-     "cols": 5,
+     "rows": 5,
+     "cols": 4,
      "spacing": [2.1, 3.4],
      "jitter": 0.9,
      "color": "#40454f",
@@ -874,8 +887,8 @@
      "seed": 3,
      "path": {
       "points": [
-       [0, 0, -40],
-       [0, 0, -3]
+       [0, 0, -34],
+       [0, 0, 3]
       ],
       "t0": 0,
       "t1": 32
@@ -886,7 +899,9 @@
      "id": "rain",
      "type": "particles",
      "preset": "rain",
-     "count": 9000
+     "count": 9000,
+     "alpha": 0.5,
+     "size": [0.014, 0.014]
     }
    ]
   }
@@ -932,12 +947,12 @@
    "dur": 4.8,
    "camera": {
     "pos": {
-     "from": [-2, 0.9, 44],
-     "to": [6, 0.9, 42]
+     "from": [10, 0.8, 44],
+     "to": [4, 0.8, 42]
     },
     "look": {
-     "from": [-8, 3.6, -6],
-     "to": [0, 3.6, -6]
+     "from": [-3, 3.8, -6],
+     "to": [3, 3.8, -6]
     },
     "lens": 70,
     "fstop": 4
@@ -968,8 +983,8 @@
      [0, 6.2, -128]
     ],
     "look": {
-     "from": [0, 4.5, -20],
-     "to": [0, 13, -182],
+     "from": [0, 6, -20],
+     "to": [0, 15, -182],
      "ease": "in"
     },
     "ease": "inout",
@@ -993,11 +1008,11 @@
    "camera": {
     "abs": true,
     "pos": {
-     "from": [46, 13, 96],
-     "to": [40, 19, 84]
+     "from": [44, 9, 104],
+     "to": [36, 13, 92]
     },
-    "look": [0, 6, -10],
-    "lens": 28,
+    "look": [-2, 15, -20],
+    "lens": 26,
     "fstop": 11
    },
    "look": {
@@ -1038,15 +1053,15 @@
     "type": "follow",
     "target": "hero",
     "offset": {
-     "from": [-1.8, 1.1, -5.4],
-     "to": [-0.8, 1.5, -4]
+     "from": [-2.4, 0.8, -6],
+     "to": [-1.2, 1.2, -4.6]
     },
     "look": {
      "target": "hero",
-     "offset": [0, 2.3, 6]
+     "offset": [0, 3.2, 6]
     },
     "focus": "hero",
-    "lens": 28,
+    "lens": 24,
     "fstop": 2.8,
     "hand": 0.8
    },
@@ -1066,12 +1081,12 @@
    "dur": 7.2,
    "camera": {
     "pos": {
-     "from": [4.6, 0.7, 36],
-     "to": [-3.4, 1.5, 25]
+     "from": [-5, 0.7, 34],
+     "to": [-3.6, 1.6, 24]
     },
     "look": {
-     "from": [-1, 3.6, -10],
-     "to": [0, 4.2, -20]
+     "from": [0.5, 3.8, -10],
+     "to": [0, 4.4, -20]
     },
     "lens": 24,
     "fstop": 5.6
@@ -1094,12 +1109,12 @@
     "type": "follow",
     "target": "hero",
     "offset": {
-     "from": [1.5, 0.75, -2.7],
-     "to": [-0.2, 1.05, -2.3]
+     "from": [1.7, 0.55, -3.6],
+     "to": [0.9, 0.9, -3]
     },
     "look": {
      "target": "hero",
-     "offset": [-0.3, 1.45, 2]
+     "offset": [-0.5, 1.6, 2]
     },
     "focus": {
      "from": [0, 6, -50],
@@ -1107,7 +1122,7 @@
      "t0": 1.2,
      "t1": 2.6
     },
-    "lens": 45,
+    "lens": 35,
     "fstop": 1.4,
     "hand": 0.6
    },
@@ -1185,15 +1200,15 @@
      "offset": [0, 1.5, 0]
     },
     "angle": {
-     "from": 38,
-     "to": 64
+     "from": 24,
+     "to": 48
     },
     "radius": {
-     "from": 7.6,
-     "to": 6.2
+     "from": 6.4,
+     "to": 5.2
     },
-    "height": -0.7,
-    "lens": 38,
+    "height": -0.8,
+    "lens": 32,
     "fstop": 1.8,
     "hand": 0.5
    },
@@ -1245,8 +1260,11 @@
    },
    "look": {
     "sun": {
-     "el": 9,
-     "az": 215
+     "el": 11,
+     "az": 112
+    },
+    "fog": {
+     "sun": 0.35
     }
    },
    "text": [
@@ -1266,25 +1284,33 @@
    "camera": {
     "pos": [0, 1.6, 0],
     "look": {
-     "from": [-6, 3.4, -10],
-     "to": [-5, 3.6, -10]
+     "from": [-1, 2.7, -10],
+     "to": [1, 2.9, -10]
     },
-    "lens": 30,
+    "lens": 26,
     "fstop": 8
    },
    "look": {
     "sun": {
      "el": {
-      "from": 9,
-      "to": 4,
+      "from": 20,
+      "to": 13,
       "ease": "linear"
      },
-     "az": 196
+     "az": 95
+    },
+    "sky": {
+     "zenith": [0.05, 0.14, 0.42],
+     "horizon": [0.5, 0.56, 0.68]
+    },
+    "fog": {
+     "sun": 0.3
     },
     "clouds": {
      "speed": 170,
-     "cover": 0.55,
-     "live": true
+     "cover": 0.42,
+     "live": true,
+     "light": 1.7
     }
    },
    "text": [
@@ -1317,7 +1343,11 @@
    },
    "look": {
     "sun": {
-     "el": 2.6
+     "el": 4,
+     "az": 176
+    },
+    "fog": {
+     "sun": 0.8
     }
    },
    "text": [

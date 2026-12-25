@@ -75,9 +75,9 @@ const SCATTER = {
 // ---------- зеркальные поверхности: вода и пол ----------
 const WORLD_POS = s => { s.vertexShader = rep(rep(s.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vWW;'), '#include <begin_vertex>', '#include <begin_vertex>\nvWW = (modelMatrix*vec4(position, 1.0)).xyz;'); s.fragmentShader = rep(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vWW;'); };
 // выражения GLSL: f0 - отражение под прямым углом, amt - доля зеркала, a - размытие, D - расстояние до предметов
-const reflectHook = (s, f0, amt, a, D) => { s.fragmentShader = rep(s.fragmentShader, '#include <lights_fragment_end>', `#include <lights_fragment_end>
+const reflectHook = (s, f0, amt, a, D, glint = '1.0') => { s.fragmentShader = rep(s.fragmentShader, '#include <lights_fragment_end>', `#include <lights_fragment_end>
   { vec3 nW = normalize(transpose(mat3(viewMatrix))*normal), vW = normalize(cameraPosition - vWW); float f0 = ${f0}, fr = (f0 + (1.0 - f0)*pow(1.0 - clamp(dot(nW, vW), 0.0, 1.0), 5.0))*(${amt});
-    reflectedLight.indirectSpecular = mirrorC(vWW, vW, nW, ${a}, ${D})*fr; reflectedLight.indirectDiffuse *= 1.0 - fr; reflectedLight.directDiffuse *= 1.0 - fr; }`); };
+    reflectedLight.indirectSpecular = mirrorC(vWW, vW, nW, ${a}, ${D})*fr; reflectedLight.indirectDiffuse *= 1.0 - fr; reflectedLight.directDiffuse *= 1.0 - fr; reflectedLight.directSpecular *= ${glint}; }`); };
 function waterMat(d, at, ctx) {
   const [x, z] = d.size || [200, 200], p = at(0).p, n = 256, bed = new Uint16Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) bed[j * n + i] = THREE.DataUtils.toHalfFloat(d.shore === false ? 50 : clamp(p[1] - ctx.heightAt(p[0] + ((i + .5) / n - .5) * x, p[2] + ((j + .5) / n - .5) * z), -50, 50));
   const t = new THREE.DataTexture(bed, n, n, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -89,7 +89,7 @@ function waterMat(d, at, ctx) {
       diffuseColor.rgb = mix(diffuseColor.rgb*2.6 + vec3(0.010, 0.022, 0.018), diffuseColor.rgb, 1.0 - exp(-max(wDeep, 0.0)*0.7)); // у берега вода светлее
       float foam = (1.0 - smoothstep(0.02, 0.34, wDeep + 0.10*sin(uTime*0.9 + aF(vWW.xz*0.4, 3)*9.0)))*smoothstep(0.42, 0.62, aF(vWW.xz*3.1 + uTime*0.12, 3)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55), foam*0.6); diffuseColor.a = smoothstep(-0.02, 0.30, wDeep);`);
     s.fragmentShader = rep(s.fragmentShader, '#include <normal_fragment_maps>', '{ vec2 p = vWW.xz; float e = 0.06, h0 = wH(p), k = 1.0 - smoothstep(10.0, 400.0, wDist); normal = normalize(normal + mat3(viewMatrix)*vec3(h0 - wH(p + vec2(e, 0.0)), 0.0, h0 - wH(p + vec2(0.0, e)))/e*0.28*wP.x*(0.12 + 0.88*k)); }');
-    reflectHook(s, '0.022', '1.0 - foam*0.8', '0.006 + 0.05*wP.x*smoothstep(10.0, 400.0, wDist)', 'wP.y');
+    reflectHook(s, '0.022', '1.0 - foam*0.8', '0.006 + 0.05*wP.x*smoothstep(10.0, 400.0, wDist)', 'wP.y', '0.6*smoothstep(0.08, 0.6, wP.x)'); // в штиль солнце уже есть в зеркале, второй блик не нужен
   }, { ...MIRROR, tBed: { value: t }, wBox: { value: new THREE.Vector4(p[0], p[2], x, z) }, wP: { value: new THREE.Vector2(d.waves ?? 1, d.reach ?? 60) } });
   m.addEventListener('dispose', () => t.dispose()); return m;
 }
