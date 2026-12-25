@@ -8,6 +8,8 @@
     node render.mjs films/demo/film.json --sheet        # контрольный лист кадров
     node render.mjs films/demo/film.json --video out/demo.mp4 --sub 4
 
+    node test-editor.mjs                                # проверка редактора
+
 - `src/` движок, `channels/<канал>/channel.json` вид канала, `films/<ролик>/film.json` сценарий съёмки.
 - Вид собирается слоями: движок → канал → площадка → план.
 - Свой шейдер цвета: поле `look.shader`. Свой шейдер материала: поле `shader` у объекта. Примеры в `assets/shaders`.

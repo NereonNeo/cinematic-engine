@@ -54,7 +54,7 @@ function panel() {
 }
 function push(d) { const l = setDef().entities; let n = l.length + 1; while (l.some(x => x.id === d.type + n)) n++; l.push({ id: d.type + n, ...d }); sel = l.length - 1; E.rebuild(shot().set).then(() => { dirty = true; panel(); }); }
 // ---------- сохранение и модели ----------
-const clean = o => JSON.stringify(o, (k, v) => (k.startsWith('_') ? undefined : v), 1).replace(/\[\s+([-\d.,\s"#\w]+?)\s+\]/g, (m, a) => '[' + a.replace(/\s+/g, ' ') + ']'), put = async (p, b) => { const r = await fetch('./' + p, { method: 'PUT', body: b }); if (!r.ok) throw new Error(await r.text()); };
+const clean = o => JSON.stringify(o, (k, v) => (k.startsWith('_') ? undefined : v), 1).replace(/\[\n\s*([-\d.,\s"#\w]+?)\n\s*\]/g, (m, a) => '[' + a.replace(/\n\s*/g, ' ') + ']'), put = async (p, b) => { const r = await fetch('./' + p, { method: 'PUT', body: b }); if (!r.ok) throw new Error(await r.text()); };
 $('#save').onclick = async () => { try { await put(E.path, clean(E.film)); await put(E.channelPath, clean(E.channel)); say('Сохранено'); } catch (e) { say('Не сохранилось: ' + e.message, true); } };
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', async e => { e.preventDefault(); for (const f of e.dataTransfer.files) { if (!/\.glb$/i.test(f.name)) { say('Нужен файл .glb', true); continue; } try { const p = 'assets/models/' + f.name.replace(/[^\w.-]/g, '_'); await put(p, f); const l = E.lastEval.look; push({ type: 'model', src: p, height: 1.8, pos: [+l[0].toFixed(2), 0, +l[2].toFixed(2)] }); say('Модель добавлена: ' + p); } catch (x) { say(x.message, true); } } });
 strip(); say('Пробел: пуск. Модель .glb можно перетащить в окно.'); requestAnimationFrame(tick);
