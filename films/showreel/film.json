@@ -5,7 +5,14 @@
  "size": [1920, 1080],
  "aspect": 2.39,
  "fadeOut": 1.8,
- "audio": [],
+ "audio": [
+  {
+   "src": "films/showreel/score.m4a",
+   "role": "music",
+   "at": 0,
+   "gain": 0
+  }
+ ],
  "sets": {
   "salt": {
    "ground": {
@@ -35,7 +42,7 @@
     "fog": {
      "density": 0.0002,
      "uniform": 1e-05,
-     "sun": 0.6
+     "sun": 0.45
     },
     "beams": {
      "dust": 0.0006,
@@ -380,25 +387,26 @@
    },
    "look": {
     "sun": {
-     "el": 25,
-     "az": 10,
+     "el": 27,
+     "az": 24,
      "shadowRadius": 42,
      "shadowSize": 4096,
-     "intensity": 7
+     "intensity": 6
     },
     "sky": {
-     "env": 1.1
+     "env": 0.95
     },
     "clouds": {
      "cover": 0.2,
      "shadows": 0
     },
     "fog": {
-     "density": 0.0006
+     "density": 0.0004,
+     "sun": 0.6
     },
     "beams": {
-     "dust": 0.009,
-     "strength": 1.8,
+     "dust": 0.0055,
+     "strength": 1.15,
      "height": 20,
      "distance": 85
     },
@@ -408,7 +416,7 @@
      "gust": 0.8
     },
     "grade": {
-     "exposure": 2.1
+     "exposure": 1.35
     }
    },
    "entities": [
@@ -500,7 +508,8 @@
      },
      "shadowRadius": 58,
      "shadowSize": 4096,
-     "intensity": 12
+     "intensity": 12,
+     "color": [1, 0.86, 0.68]
     },
     "sky": {
      "env": 0.5
@@ -855,10 +864,10 @@
       "ease": "inout"
      },
      "color": "#dfeaff",
-     "intensity": 3800,
+     "intensity": 5200,
      "range": 90,
      "shadow": true,
-     "beam": 0.28,
+     "beam": 0.22,
      "show": [19, 40]
     },
     {
@@ -1347,7 +1356,7 @@
      "az": 176
     },
     "fog": {
-     "sun": 0.8
+     "sun": 0.7
     }
    },
    "text": [
