@@ -88,10 +88,11 @@ export class World {
     if (this.g.type !== 'none') this.scene.add(this.ground = this.makeGround());
   }
   heightAt(x, z) { // одна и та же функция для сетки, расстановки объектов и камеры
-    const g = this.g; if (g.type === 'none' || (!g.amp && !g.mountains)) return 0;
+    const g = this.g; if (g.type === 'none' || (!g.amp && !g.mountains && !g.lakes)) return 0;
     const r = Math.hypot(x, z), k = smooth(g.flat, g.flat * 2.5 + 20, r);
     let h = (fbm(x / g.scale, z / g.scale, 5, g.seed) - .5) * 2 * g.amp * k;
     if (g.mountains) { const m = 1 - Math.abs(fbm(x / 1400, z / 1400, 6, g.seed + 50) * 2 - 1); h += g.mountains * smooth(900, 2600, r) * m * m * m * 1.3; }
+    for (const [lx, lz, lr, depth] of g.lakes || []) { const q = Math.hypot(x - lx, z - lz) + (fbm(x / lr * 3, z / lr * 3, 3, g.seed + 90) - .5) * lr * .5; h = lerp(-depth, h, smooth(lr * .75, lr * 1.12, q)); } // [x, z, радиус, глубина]
     return h;
   }
   makeGround() {
@@ -131,6 +132,6 @@ export class World {
     this.sun.target.position.copy(f); this.sun.position.copy(f).addScaledVector(dir, R * 4); this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld();
     this.scene.environment = env.get(rgb(this.g.color)).texture; this.scene.environmentIntensity = L.sky.env;
   }
-  dispose() { this.scene.traverse(o => { o.geometry?.dispose?.(); o.customDepthMaterial?.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); }); this.sun.shadow.map?.dispose(); }
+  dispose() { this.scene.traverse(o => { o.geometry?.dispose?.(); o.customDepthMaterial?.dispose(); if (o.isLight) o.dispose?.(); for (const m of [].concat(o.material || [])) m.dispose(); }); this.sun.shadow.map?.dispose(); }
 }
 export { noise2 };

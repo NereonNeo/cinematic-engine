@@ -4,6 +4,7 @@ import { installAtmosphere, merge, resolve, val, isAnim, clamp, lerp, smooth } f
 import { World, Environment, LOOK, applySky } from './world.js';
 import { Clouds, skyWindow, FULL_SKY } from './clouds.js';
 import { Meter } from './meter.js';
+import { Mirror } from './mirror.js';
 import { Post } from './post.js';
 import { evalCamera, applyCamera } from './camera.js';
 import { buildEntity, placeAt } from './entities.js';
@@ -22,7 +23,7 @@ export class Engine {
     this.gl = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
     this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; this.gl.toneMapping = THREE.NoToneMapping; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.autoClear = false;
     this.gl.debug.onShaderError = (gl, p, v, f) => { throw new Error('шейдер: ' + (gl.getShaderInfoLog(f) || gl.getShaderInfoLog(v) || gl.getProgramInfoLog(p))); };
-    this.post = new Post(this.gl); this.env = new Environment(this.gl); this.clouds = new Clouds(this.gl); this.meter = new Meter(this.gl); this.curves = new Map(); this.cam = new THREE.PerspectiveCamera(); this.camB = new THREE.PerspectiveCamera(); this.sets = new Map(); this.texts = new Map(); this.free = null;
+    this.post = new Post(this.gl); this.env = new Environment(this.gl); this.clouds = new Clouds(this.gl); this.meter = new Meter(this.gl); this.mirror = new Mirror(this.gl); this.curves = new Map(); this.cam = new THREE.PerspectiveCamera(); this.camB = new THREE.PerspectiveCamera(); this.sets = new Map(); this.texts = new Map(); this.free = null;
   }
   async text(p) { if (!this.texts.has(p)) this.texts.set(p, fetch('./' + p, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('нет файла ' + p); return r.text(); })); return this.texts.get(p); }
   async load(film) {
@@ -59,14 +60,15 @@ export class Engine {
   camAt(set, s, x, plan) { const F = !plan && this.free; return F ? { pos: F.pos, look: F.look, roll: 0, fov: F.fov, dof: [0, 10, 0] } : evalCamera(s.camera || {}, x, s._span, this.setTime(s, x), set.ctx, this.vh); }
   stage(set, s, raw, x, plan) { // расставляет всё на момент x: вид, небо, объекты, камеру
     const st = this.setTime(s, x), L = resolve(raw, x, s._span), sky = applySky(L, st), e = this.camAt(set, s, x, plan); applyCamera(this.cam, e, this.vw / this.vh); for (const n of set.entities) n.update(st);
-    const d = Math.hypot(...e.look.map((v, j) => v - e.pos[j])), f = Math.min(1, L.sun.shadowRadius * .75 / d); set.world.apply(L, sky, new THREE.Vector3(...e.pos.map((v, j) => v + (e.look[j] - v) * f)), this.env); return { L, e };
+    const d = Math.hypot(...e.look.map((v, j) => v - e.pos[j])), f = Math.min(1, L.sun.shadowRadius * .75 / d); set.world.apply(L, sky, new THREE.Vector3(...e.pos.map((v, j) => v + (e.look[j] - v) * f)), this.env); return { L, e, st };
   }
+  reflect(set, st) { const m = set.entities.filter(e => e.mirror && e.obj.visible), y = m.length ? m[0].at(st).p[1] : 0; if (!m.length || this.cam.position.y <= y) return false; this.mirror.render(set.world.scene, this.cam, y, m.map(e => e.obj), this.vw, this.vh); return true; }
   // автоэкспозиция: план заранее промеряется целиком, поэтому привыкание камеры не зависит от того, с какого кадра начали
   async exposure(i, set, s, raw, tl, still) {
     const a = raw.grade.auto; if (!(a > 0)) return 1; const key = JSON.stringify([s, set.def, this.channel.look]); let c = this.curves.get(i);
     if (c?.key !== key) {
       await still(); const n = clamp(Math.ceil(s._span / .3), 2, 48), dt = s._span / n, v = []; let m = 0;
-      for (let j = 0; j <= n; j++) { const g = this.stage(set, s, raw, j * dt, true).L.grade, want = clamp((Math.log2(g.key / g.exposure) - this.meter.read(set.world.scene, this.cam)) * a, -2, 2); m = j ? m + (want - m) * (1 - Math.exp(-dt / Math.max(.05, g.adapt))) : want; v.push(m); }
+      for (let j = 0; j <= n; j++) { const q = this.stage(set, s, raw, j * dt, true), g = q.L.grade; this.reflect(set, q.st); const want = clamp((Math.log2(g.key / g.exposure) - this.meter.read(set.world.scene, this.cam)) * a, -2, 2); m = j ? m + (want - m) * (1 - Math.exp(-dt / Math.max(.05, g.adapt))) : want; v.push(m); }
       c = { key, dt, v }; this.curves.set(i, c);
     }
     const x = clamp(tl / c.dt, 0, c.v.length - 1), j = Math.min(c.v.length - 2, Math.floor(x)); return 2 ** lerp(c.v[j], c.v[j + 1], x - j);
@@ -74,15 +76,16 @@ export class Engine {
   async drawShot(i, tl, alpha = 1, frame = 0) {
     const s = this.film.shots[i], set = await this.getSet(s.set), { world, ctx } = set, N = this.o.sub || 1, h = .5 / this.film.fps, P = this.post;
     const raw = this.look(s), custom = raw.shader ? await this.text(raw.shader) : null, vol = raw.clouds.volume === true, live = vol && (raw.clouds.live === true || ['sun', 'sky', 'clouds', 'fog', 'wind'].some(k => moves(raw[k])));
-    const win = !vol ? null : this.free ? FULL_SKY : skyWindow(Array.from({ length: 25 }, (_, k) => this.camAt(set, s, s._span * k / 24)), this.vw / this.vh);
+    const win = !vol ? null : this.free ? FULL_SKY : skyWindow(Array.from({ length: 25 }, (_, k) => this.camAt(set, s, s._span * k / 24)).flatMap(c => (set.entities.some(e => e.mirror) ? [c, { ...c, look: [c.look[0], 2 * c.pos[1] - c.look[1], c.look[2]] }] : [c])), this.vw / this.vh); // в зеркале видно и то небо, что выше кадра
     const sky = async (id, x, step) => world.setSky(vol ? await this.clouds.prepare(i + id, resolve(raw, x, s._span), this.setTime(s, x), win, step, this.vh) : null), still = () => sky('s', s._span / 2, this.o.draft ? 2.2 : 1);
     const gain = await this.exposure(i, set, s, raw, tl, still); if (live) await sky('l', tl, 2.2); else await still();
-    if (N > 1) P.begin(); let e, L;
+    if (N > 1) P.begin(); let e, L, st; const spots = set.entities.filter(n => n.spot);
     for (let k = 0; k < N; k++) {
-      const x = tl + (N > 1 ? (k + .5) / N * h : 0), x2 = x + h / N; applyCamera(this.camB, this.camAt(set, s, x2 > s._span ? x - h / N : x2), this.vw / this.vh); ({ L, e } = this.stage(set, s, raw, x)); L.grade.exposure *= gain;
-      P.render(world.scene, this.cam, { L, sun: world.sun, prevVP: this.camB.projectionMatrix.clone().multiply(this.camB.matrixWorldInverse), dof: e.dof, obj: e.obj, frame, custom }, N > 1 ? P.sub : null); if (N > 1) P.add(1 / N);
+      const x = tl + (N > 1 ? (k + .5) / N * h : 0), x2 = x + h / N; applyCamera(this.camB, this.camAt(set, s, x2 > s._span ? x - h / N : x2), this.vw / this.vh); ({ L, e, st } = this.stage(set, s, raw, x)); L.grade.exposure *= gain;
+      this.gl.shadowMap.autoUpdate = !this.reflect(set, st); // тени уже посчитаны, когда рисовали отражение
+      P.render(world.scene, this.cam, { L, sun: world.sun, prevVP: this.camB.projectionMatrix.clone().multiply(this.camB.matrixWorldInverse), dof: e.dof, obj: e.obj, frame, custom, spots: spots.filter(n => n.obj.visible).map(n => n.spot) }, N > 1 ? P.sub : null); if (N > 1) P.add(1 / N);
     }
-    if (N > 1) P.end(); const g = this.g; g.globalAlpha = alpha; g.drawImage(this.gl.domElement, 0, (this.H - this.vh) / 2); g.globalAlpha = 1; this.lastCam = this.cam; this.lastSet = set; this.lastEval = e;
+    this.gl.shadowMap.autoUpdate = true; if (N > 1) P.end(); const g = this.g; g.globalAlpha = alpha; g.drawImage(this.gl.domElement, 0, (this.H - this.vh) / 2); g.globalAlpha = 1; this.lastCam = this.cam; this.lastSet = set; this.lastEval = e;
     for (const x of s.text || []) this.drawText(x, tl, x.t0 ?? 0, x.t1 ?? s.dur, alpha, this.setTime(s, tl), ctx);
   }
   async renderAt(t) {

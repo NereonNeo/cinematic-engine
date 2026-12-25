@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SK from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { U, val, patch, rep, rng, clamp, ease, noise2 } from './core.js';
+import { U, val, isAnim, patch, rep, rng, clamp, ease, noise2 } from './core.js';
 import { curveOf } from './camera.js';
+import { MIRROR, MIRROR_GLSL } from './mirror.js';
 import { Troop } from './dummy.js';
 import { makeParticles } from './fx.js';
 import { bakePhysics } from './physics.js';
@@ -61,7 +62,7 @@ export function placeAt(d, t, ctx) {
 const tint = (g, hex) => { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.index ? g.toNonIndexed() : g; };
 const SHAPES = {
   box: ([x, y, z]) => new THREE.BoxGeometry(x, y, z).translate(0, y / 2, 0), sphere: ([r]) => new THREE.SphereGeometry(r, 40, 24).translate(0, r, 0),
-  cylinder: ([r, h, r2]) => new THREE.CylinderGeometry(r2 ?? r, r, h, 32).translate(0, h / 2, 0), cone: ([r, h, n]) => new THREE.ConeGeometry(r, h, n || 32).translate(0, h / 2, 0), plane: ([x, z]) => new THREE.PlaneGeometry(x, z).rotateX(-Math.PI / 2),
+  cylinder: ([r, h, r2]) => new THREE.CylinderGeometry(r2 ?? r, r, h, 32).translate(0, h / 2, 0), cone: ([r, h, n]) => new THREE.ConeGeometry(r, h, n || 32).translate(0, h / 2, 0), plane: ([x, z]) => new THREE.PlaneGeometry(x, z).rotateX(-Math.PI / 2), ring: ([r, w]) => new THREE.TorusGeometry(r, w ?? .1, 20, 128).translate(0, r, 0),
   ramp: ([x, y, z]) => { const s = new THREE.Shape([[0, 0], [z, 0], [z, y]].map(p => new THREE.Vector2(...p))); return new THREE.ExtrudeGeometry(s, { depth: x, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(x / 2, 0, -z / 2); },
 };
 const SCATTER = {
@@ -71,16 +72,57 @@ const SCATTER = {
   house: r => mergeGeometries([tint(new THREE.BoxGeometry(5, 3, 7).translate(0, 1.5, 0), '#a39a8c'), tint(new THREE.ConeGeometry(5.1, 2.4, 4).rotateY(Math.PI / 4).scale(.85, 1, 1.1).translate(0, 4.2, 0), '#7b5747')]),
 };
 
+// ---------- зеркальные поверхности: вода и пол ----------
+const WORLD_POS = s => { s.vertexShader = rep(rep(s.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vWW;'), '#include <begin_vertex>', '#include <begin_vertex>\nvWW = (modelMatrix*vec4(position, 1.0)).xyz;'); s.fragmentShader = rep(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vWW;'); };
+// выражения GLSL: f0 - отражение под прямым углом, amt - доля зеркала, a - размытие, D - расстояние до предметов
+const reflectHook = (s, f0, amt, a, D) => { s.fragmentShader = rep(s.fragmentShader, '#include <lights_fragment_end>', `#include <lights_fragment_end>
+  { vec3 nW = normalize(transpose(mat3(viewMatrix))*normal), vW = normalize(cameraPosition - vWW); float f0 = ${f0}, fr = (f0 + (1.0 - f0)*pow(1.0 - clamp(dot(nW, vW), 0.0, 1.0), 5.0))*(${amt});
+    reflectedLight.indirectSpecular = mirrorC(vWW, vW, nW, ${a}, ${D})*fr; reflectedLight.indirectDiffuse *= 1.0 - fr; reflectedLight.directDiffuse *= 1.0 - fr; }`); };
+function waterMat(d, at, ctx) {
+  const [x, z] = d.size || [200, 200], p = at(0).p, n = 256, bed = new Uint16Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) bed[j * n + i] = THREE.DataUtils.toHalfFloat(d.shore === false ? 50 : clamp(p[1] - ctx.heightAt(p[0] + ((i + .5) / n - .5) * x, p[2] + ((j + .5) / n - .5) * z), -50, 50));
+  const t = new THREE.DataTexture(bed, n, n, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  const m = patch(new THREE.MeshStandardMaterial({ color: d.color || '#0d2026', roughness: .09, metalness: 0, transparent: d.shore !== false }), 'water', s => {
+    WORLD_POS(s);
+    s.fragmentShader = rep(s.fragmentShader, '#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${MIRROR_GLSL}\nuniform sampler2D tBed; uniform vec4 wBox; uniform vec2 wP;
+      float wH(vec2 p){ return aF(p*0.55 + uTime*vec2(0.35, 0.18), 4)*0.5 + aF(p*1.9 - uTime*vec2(0.2, 0.5), 3)*0.14; }`);
+    s.fragmentShader = rep(s.fragmentShader, '#include <map_fragment>', `float wDist = distance(cameraPosition, vWW), wDeep = texture2D(tBed, (vWW.xz - wBox.xy)/wBox.zw + 0.5).r;
+      diffuseColor.rgb = mix(diffuseColor.rgb*2.6 + vec3(0.010, 0.022, 0.018), diffuseColor.rgb, 1.0 - exp(-max(wDeep, 0.0)*0.7)); // у берега вода светлее
+      float foam = (1.0 - smoothstep(0.02, 0.34, wDeep + 0.10*sin(uTime*0.9 + aF(vWW.xz*0.4, 3)*9.0)))*smoothstep(0.42, 0.62, aF(vWW.xz*3.1 + uTime*0.12, 3)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55), foam*0.6); diffuseColor.a = smoothstep(-0.02, 0.30, wDeep);`);
+    s.fragmentShader = rep(s.fragmentShader, '#include <normal_fragment_maps>', '{ vec2 p = vWW.xz; float e = 0.06, h0 = wH(p), k = 1.0 - smoothstep(10.0, 400.0, wDist); normal = normalize(normal + mat3(viewMatrix)*vec3(h0 - wH(p + vec2(e, 0.0)), 0.0, h0 - wH(p + vec2(0.0, e)))/e*0.28*wP.x*(0.12 + 0.88*k)); }');
+    reflectHook(s, '0.022', '1.0 - foam*0.8', '0.006 + 0.05*wP.x*smoothstep(10.0, 400.0, wDist)', 'wP.y');
+  }, { ...MIRROR, tBed: { value: t }, wBox: { value: new THREE.Vector4(p[0], p[2], x, z) }, wP: { value: new THREE.Vector2(d.waves ?? 1, d.reach ?? 60) } });
+  m.addEventListener('dispose', () => t.dispose()); return m;
+}
+// пол: rough - размытие отражения, mirror - его сила, puddles - доля луж (0 - гладкий весь), rain - круги от капель, tile - шаг плитки в метрах
+function floorMat(d) {
+  return patch(new THREE.MeshStandardMaterial({ color: d.color || '#3a3d42', roughness: .5, metalness: 0 }), 'floor', s => {
+    WORLD_POS(s);
+    s.fragmentShader = rep(s.fragmentShader, '#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${MIRROR_GLSL}\nuniform vec4 fP; uniform vec2 fT;
+      vec2 fRip(vec2 p){ vec2 g = vec2(0.0); for (int k = 0; k < 3; k++) { float K = float(k); vec2 q = p*(1.7 + 0.8*K) + K*7.3, i = floor(q); float h = aH(i + K*13.0), t = fract(uTime*(0.8 + 0.5*h) + h*7.0);
+        vec2 e = fract(q) - 0.5 - (vec2(aH(i + 1.3), aH(i + 4.1)) - 0.5)*0.4; float r = length(e), w = r - t*0.3; g += e/max(r, 1e-3)*sin(w*70.0)*exp(-w*w*900.0)*(1.0 - t)*(1.0 - t); } return g; }`);
+    s.fragmentShader = rep(s.fragmentShader, '#include <map_fragment>', `vec2 fp = vWW.xz; float fN = aF(fp*0.7, 4), fWet = fP.z <= 0.0 ? 1.0 : smoothstep(0.66 - 0.40*fP.z, 0.72 - 0.40*fP.z, aF(fp*0.17 + 3.7, 4)); vec2 fq = fp/max(fT.x, 1e-3), fw = fwidth(fq), fg = abs(fract(fq + 0.5) - 0.5);
+      float fJ = fT.x > 0.0 ? (1.0 - smoothstep(0.008, 0.008 + fw.x*1.5, fg.x)*smoothstep(0.008, 0.008 + fw.y*1.5, fg.y))*(1.0 - smoothstep(0.08, 0.5, max(fw.x, fw.y))) : 0.0;
+      diffuseColor.rgb *= (0.72 + 0.5*fN)*(fT.x > 0.0 ? 0.86 + 0.24*aH(floor(fq + 0.5)) : 1.0)*(1.0 - 0.6*fJ)*mix(1.0, 0.45, fP.z > 0.0 ? fWet : 0.0);`);
+    s.fragmentShader = rep(s.fragmentShader, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(0.85, clamp(0.06 + fP.x*1.6, 0.06, 1.0), fWet*(1.0 - fJ));');
+    s.fragmentShader = rep(s.fragmentShader, '#include <normal_fragment_maps>', `{ float e = 0.03, dry = 1.0 - fWet, b0 = aF(fp*9.0, 3); vec2 g = vec2(b0 - aF((fp + vec2(e, 0.0))*9.0, 3), b0 - aF((fp + vec2(0.0, e))*9.0, 3))/e*(0.02*dry + 0.0016*fP.x*10.0)*(1.0 - smoothstep(5.0, 40.0, distance(cameraPosition, vWW)));
+      if (fP.w > 0.0) g += fRip(fp)*0.16*fP.w*fWet*(1.0 - smoothstep(6.0, 30.0, distance(cameraPosition, vWW))); normal = normalize(normal + mat3(viewMatrix)*vec3(g.x, 0.0, g.y)); }`);
+    reflectHook(s, '0.04 + 0.5*fP.y', 'mix(0.22, 1.0, fWet)*(1.0 - 0.7*fJ)', 'mix(0.16, 0.004 + 0.22*fP.x, fWet)', 'fT.y');
+  }, { ...MIRROR, fP: { value: new THREE.Vector4(d.rough ?? .12, d.mirror ?? .2, d.puddles ?? 0, d.rain ?? 0) }, fT: { value: new THREE.Vector2(d.tile ?? 0, d.reach ?? 8) } });
+}
+
 const cache = new Map(), loader = new GLTFLoader();
 const gltf = url => { if (!cache.has(url)) cache.set(url, loader.loadAsync(url).then(g => { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; [].concat(o.material).forEach(m => m.isMeshStandardMaterial && patch(m, 'glb')); } }); return g; })); return cache.get(url); };
 const shadow = m => { m.castShadow = m.receiveShadow = true; return m; };
 
 export async function buildEntity(d, ctx) {
-  const at = t => placeAt(d, t, ctx), mat = o => boxMat({ ...d, ...o }, ctx.text), T = d.type; let obj, step = null, own = false;
-  if (SHAPES[T]) obj = shadow(new THREE.Mesh(SHAPES[T](d.size || [1, 1, 1]), await mat()));
+  const at = t => placeAt(d, t, ctx), mat = o => boxMat({ ...d, ...o }, ctx.text), T = d.type; let obj, step = null, own = false, mirror = false, spot = null;
+  if (SHAPES[T] && d.repeat) { // ряд или кольцо одинаковых: { n, step: [x,y,z] } | { n, radius, arc }
+    const q = d.repeat, n = q.n || 2, s = q.step || [2, 0, 0], M = new THREE.Matrix4(), V = new THREE.Vector3(), Y = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0); obj = shadow(new THREE.InstancedMesh(SHAPES[T](d.size || [1, 1, 1]), await mat(), n)); obj.frustumCulled = false;
+    for (let i = 0; i < n; i++) { const a = q.radius ? i / n * (q.arc ?? 360) * Math.PI / 180 : 0; q.radius ? V.set(Math.sin(a) * q.radius, 0, Math.cos(a) * q.radius) : V.set(s[0] * i, s[1] * i, s[2] * i); obj.setMatrixAt(i, M.compose(V, Y.setFromAxisAngle(up, a), one)); }
+  } else if (SHAPES[T]) obj = shadow(new THREE.Mesh(SHAPES[T](d.size || [1, 1, 1]), await mat()));
   else if (T === 'dummy' || T === 'crowd') {
     const c = d.color || '#8f979e', q = o => boxMat({ grid: false, ...o }, ctx.text), k = new Troop(d, { body: await q({ color: c }), skin: await q({ color: d.skin || '#c9b8a4' }), dark: await q({ color: d.dark || '#4b4f55' }), metal: await q({ color: '#b9bec4', metal: .7, rough: .35 }) });
-    obj = k.group; own = true; step = t => k.update(t, at, ctx.heightAt);
+    obj = k.group; own = true; step = t => k.update(t, at, d.abs ? () => 0 : ctx.heightAt);
   } else if (T === 'model') {
     const g = await gltf(ctx.url(d.src)), o = SK.clone(g.scene); obj = new THREE.Group(); obj.add(o); for (const n of d.hide || []) o.traverse(x => { if (x.name === n) x.visible = false; });
     if (d.height) { const b = new THREE.Box3().setFromObject(o), k = d.height / (b.max.y - b.min.y); o.scale.multiplyScalar(k); o.position.y -= b.min.y * k; }
@@ -94,8 +136,9 @@ export async function buildEntity(d, ctx) {
     for (let i = 0; i < n; i++) { let x, z, k = 0; do { const a = r() * 2 * Math.PI, q = Math.sqrt(r0 * r0 + r() * (r1 * r1 - r0 * r0)); x = c[0] + Math.cos(a) * q; z = c[2] + Math.sin(a) * q; } while (k++ < 20 && (d.avoid || []).some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)); o.position.set(x, ctx.heightAt(x, z) - .05, z); o.rotation.y = r() * 7; o.scale.setScalar(s0 + r() * (s1 - s0)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }
     obj = shadow(m); m.frustumCulled = false; if (gSway) m.customDepthMaterial = swayDepth(gSway); if (d.shape === 'grass') m.castShadow = false; own = true;
   } else if (T === 'light') {
-    const L = d.spot ? new THREE.SpotLight(d.color || '#ffb070', 1, d.range || 0, (d.spot === true ? 35 : d.spot) * Math.PI / 180, .5) : new THREE.PointLight(d.color || '#ffb070', 1, d.range || 0); obj = new THREE.Group(); obj.add(L); if (d.spot) { L.target.position.set(...(d.aim || [0, -1, 1])); obj.add(L.target); }
-    step = t => { L.intensity = (val(d.intensity, t) ?? 40) * (d.flicker ? 1 - d.flicker * noise2(t * 9, 1, 4) : 1); };
+    const L = d.spot ? new THREE.SpotLight(d.color || '#ffb070', 1, d.range || 0, (d.spot === true ? 35 : d.spot) * Math.PI / 180, .5) : new THREE.PointLight(d.color || '#ffb070', 1, d.range || 0); obj = new THREE.Group(); obj.add(L); if (d.spot) { L.target.position.set(...(val(d.aim, 0) || [0, -1, 1])); obj.add(L.target); L.penumbra = d.edge ?? .5; if (d.beam) { spot = L; L.userData.beam = d.beam; } }
+    if (d.shadow) { const q = L.shadow; L.castShadow = true; q.mapSize.setScalar(d.shadowSize || (d.spot ? 2048 : 1024)); q.camera.near = .15; q.camera.far = d.range || 80; q.bias = d.spot ? -.0006 : -.002; q.normalBias = .03; q.radius = d.soft ?? 2; }
+    step = t => { if (d.spot && isAnim(d.aim)) L.target.position.set(...val(d.aim, t)); L.intensity = (val(d.intensity, t) ?? 40) * (d.flicker ? 1 - d.flicker * noise2(t * 9, 1, 4) : 1); };
   } else if (T === 'flag') {
     const [x, y] = d.size || [2, 1.2], m = await boxMat({ color: d.color || '#8d2f2a', double: true, grid: false, rough: .95 }, ctx.text), h = m.onBeforeCompile; m.customProgramCacheKey = () => 'cine|flag';
     m.onBeforeCompile = s => { h(s); s.vertexShader = 'uniform float uTime; uniform vec4 uAir;\n' + rep(s.vertexShader, 'vLN = normal; }', `vLN = normal; }
@@ -103,15 +146,12 @@ export async function buildEntity(d, ctx) {
       transformed.z += sin(position.x*3.2 - uTime*6.0 + position.y)*0.13*position.x*wav; transformed.y += sin(position.x*2.1 - uTime*4.3)*0.05*position.x*wav; }`); };
     const f = new THREE.Mesh(new THREE.PlaneGeometry(x, y, 40, 16).translate(x / 2 + .04, 0, 0), m), pole = d.pole ?? 4; f.position.y = pole - y / 2 - .1; f.castShadow = f.receiveShadow = true; obj = new THREE.Group(); obj.add(f, shadow(new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, pole, 10).translate(0, pole / 2, 0), await mat({ color: '#5d4a38', grid: false }))));
     step = t => { const a = U.uAir.value; f.rotation.y = Math.atan2(-a.y, a.x) - at(t).yaw; }; // летит по ветру, куда бы ни шёл знаменосец
-  } else if (T === 'water') {
-    const m = patch(new THREE.MeshStandardMaterial({ color: d.color || '#173038', roughness: .12, metalness: .1 }), 'water', s => {
-      s.vertexShader = rep(rep(s.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vWW;'), '#include <begin_vertex>', '#include <begin_vertex>\nvWW = (modelMatrix*vec4(position, 1.0)).xyz;'); s.fragmentShader = rep(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vWW;');
-      s.fragmentShader = rep(rep(s.fragmentShader, '#include <fog_pars_fragment>', '#include <fog_pars_fragment>\nfloat wH(vec2 p){ return aF(p*0.55 + uTime*vec2(0.35, 0.18), 4)*0.5 + aF(p*1.9 - uTime*vec2(0.2, 0.5), 3)*0.14; }'), '#include <normal_fragment_maps>', '{ vec2 p = vWW.xz; float e = 0.06, h0 = wH(p), k = smoothstep(400.0, 10.0, distance(cameraPosition, vWW)); normal = normalize(normal + mat3(viewMatrix)*vec3(h0 - wH(p + vec2(e, 0.0)), 0.0, h0 - wH(p + vec2(0.0, e)))/e*0.28*(0.15 + 0.85*k)); }'); });
-    const [x, z] = d.size || [200, 200]; obj = new THREE.Mesh(new THREE.PlaneGeometry(x, z).rotateX(-Math.PI / 2), m); obj.receiveShadow = true;
+  } else if (T === 'water' || T === 'floor') {
+    const [x, z] = d.size || [200, 200]; obj = new THREE.Mesh(new THREE.PlaneGeometry(x, z).rotateX(-Math.PI / 2), T === 'water' ? waterMat(d, at, ctx) : floorMat(d)); obj.receiveShadow = true; mirror = true;
   } else if (T === 'particles') { const p = makeParticles(d); obj = p.obj; own = true; step = t => p.update(t, at); }
-  else if (T === 'physics') { const p = await bakePhysics(d, at(0).p, m => mat(m)); obj = p.obj; own = true; step = t => p.update(t); }
+  else if (T === 'physics') { const p = await bakePhysics(d, at(0).p, m => mat(m)); obj = p.obj; own = true; step = t => p.update(t - (d.t0 || 0)); }
   else throw new Error(`объект ${d.id || '?'}: неизвестный тип "${T}"`);
-  return { id: d.id, d, obj, at, update(t) {
+  return { id: d.id, d, obj, at, mirror, spot, update(t) {
     const w = d.show; obj.visible = !w || (t >= w[0] && t < (w[1] ?? 1e9)); if (!obj.visible) return;
     if (!own) { const { p, yaw } = at(t), r = val(d.rot, t); obj.position.fromArray(p); obj.rotation.set(Array.isArray(r) ? r[0] * Math.PI / 180 : 0, yaw, Array.isArray(r) ? r[2] * Math.PI / 180 : 0, 'YXZ'); const s = val(d.scale, t) ?? 1; Array.isArray(s) ? obj.scale.fromArray(s) : obj.scale.setScalar(s); }
     step?.(t);

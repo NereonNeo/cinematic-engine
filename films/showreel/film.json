@@ -1,0 +1,1343 @@
+{
+ "title": "Showreel",
+ "channel": "studio",
+ "fps": 24,
+ "size": [1920, 1080],
+ "aspect": 2.39,
+ "fadeOut": 1.8,
+ "audio": [],
+ "sets": {
+  "salt": {
+   "ground": {
+    "type": "none"
+   },
+   "look": {
+    "sun": {
+     "el": 5,
+     "az": 180,
+     "shadowRadius": 40,
+     "shadowSize": 4096
+    },
+    "sky": {
+     "env": 0.8
+    },
+    "clouds": {
+     "volume": true,
+     "cover": 0.5,
+     "speed": 14,
+     "shadows": 0.3
+    },
+    "fog": {
+     "density": 0.0004,
+     "uniform": 3e-05
+    },
+    "beams": {
+     "dust": 0.0012,
+     "strength": 1,
+     "height": 60,
+     "distance": 300
+    },
+    "wind": {
+     "speed": 6,
+     "dir": 250
+    },
+    "grade": {
+     "exposure": 1.5
+    }
+   },
+   "entities": [
+    {
+     "id": "mirror",
+     "type": "water",
+     "size": [9000, 9000],
+     "shore": false,
+     "waves": 0.05,
+     "color": "#10181d",
+     "reach": 40
+    },
+    {
+     "id": "hero",
+     "type": "dummy",
+     "color": "#3b3f48",
+     "pos": [0, 0, 0],
+     "rot": 180,
+     "anim": "idle",
+     "show": [0, 10]
+    },
+    {
+     "id": "column",
+     "type": "crowd",
+     "rows": 24,
+     "cols": 3,
+     "spacing": [1.7, 2.3],
+     "color": "#4a4d57",
+     "seed": 5,
+     "sync": true,
+     "path": {
+      "points": [
+       [-20, 0, -6],
+       [40, 0, -6]
+      ],
+      "t0": 18,
+      "t1": 60
+     },
+     "anim": "march",
+     "show": [18, 32]
+    },
+    {
+     "id": "f1",
+     "type": "flag",
+     "color": "#a5312b",
+     "pole": 5.2,
+     "size": [2.6, 1.5],
+     "attach": {
+      "to": "column",
+      "offset": [1.9, 0, -3]
+     },
+     "show": [18, 32]
+    },
+    {
+     "id": "f2",
+     "type": "flag",
+     "color": "#a5312b",
+     "pole": 5.2,
+     "size": [2.6, 1.5],
+     "attach": {
+      "to": "column",
+      "offset": [1.9, 0, -17]
+     },
+     "show": [18, 32]
+    },
+    {
+     "id": "f3",
+     "type": "flag",
+     "color": "#a5312b",
+     "pole": 5.2,
+     "size": [2.6, 1.5],
+     "attach": {
+      "to": "column",
+      "offset": [1.9, 0, -31]
+     },
+     "show": [18, 32]
+    },
+    {
+     "id": "tower",
+     "type": "physics",
+     "layout": "tower",
+     "radius": 2.5,
+     "rows": 25,
+     "brick": [0.8, 0.4, 0.5],
+     "color": "#b7a78f",
+     "pos": [0, 0, 0],
+     "t0": 40,
+     "dur": 8,
+     "show": [39, 60],
+     "balls": [
+      {
+       "t": 0.55,
+       "from": [16, 2.4, 13],
+       "vel": [-27, 2.6, -22],
+       "radius": 0.5
+      }
+     ],
+     "blasts": [
+      {
+       "t": 1.2,
+       "pos": [1.3, 1.6, 1.1],
+       "force": 15,
+       "radius": 5
+      }
+     ]
+    },
+    {
+     "id": "boom",
+     "type": "particles",
+     "preset": "blast",
+     "pos": [1.3, 1.5, 1.1],
+     "t0": 41.2,
+     "count": 200,
+     "alpha": 0.34,
+     "show": [41, 60]
+    },
+    {
+     "id": "sparks",
+     "type": "particles",
+     "preset": "embers",
+     "pos": [1.3, 1.4, 1.1],
+     "t0": 41.2,
+     "stop": 42.4,
+     "count": 260,
+     "speed": 5,
+     "spread": 1.6,
+     "area": [1.5, 1, 1.5],
+     "show": [41, 60]
+    },
+    {
+     "id": "flash",
+     "type": "light",
+     "color": "#ffb469",
+     "pos": [2.2, 1.8, 2],
+     "intensity": {
+      "keys": [
+       [41.19, 0],
+       [41.2, 5200],
+       [41.5, 900],
+       [42.3, 0]
+      ],
+      "ease": "linear"
+     },
+     "show": [41.1, 43]
+    },
+    {
+     "id": "last",
+     "type": "dummy",
+     "color": "#3b3f48",
+     "pos": [0, 0, 0],
+     "rot": 180,
+     "anim": "idle",
+     "show": [78, 100]
+    },
+    {
+     "id": "lastflag",
+     "type": "flag",
+     "color": "#a5312b",
+     "pole": 4.6,
+     "size": [2.4, 1.4],
+     "pos": [0.7, 0, 0.1],
+     "show": [78, 100]
+    }
+   ]
+  },
+  "lake": {
+   "ground": {
+    "seed": 31,
+    "amp": 34,
+    "scale": 300,
+    "flat": 300,
+    "mountains": 950,
+    "lakes": [
+     [0, 0, 300, 9]
+    ],
+    "color": [0.15, 0.18, 0.08]
+   },
+   "look": {
+    "sun": {
+     "el": 17,
+     "az": 238,
+     "shadowRadius": 70,
+     "shadowSize": 4096
+    },
+    "sky": {
+     "env": 0.7
+    },
+    "clouds": {
+     "volume": true,
+     "cover": 0.42
+    },
+    "fog": {
+     "density": 0.0005
+    },
+    "beams": {
+     "dust": 0.0015,
+     "strength": 1.1,
+     "height": 40,
+     "distance": 220
+    },
+    "wind": {
+     "speed": 6,
+     "dir": 60
+    },
+    "grade": {
+     "exposure": 1.45
+    }
+   },
+   "entities": [
+    {
+     "id": "water",
+     "type": "water",
+     "size": [900, 900],
+     "pos": [0, -0.5, 0],
+     "abs": true,
+     "waves": 0.3,
+     "reach": 45
+    },
+    {
+     "id": "road",
+     "type": "box",
+     "size": [11, 1.6, 420],
+     "pos": [0, -1, -20],
+     "abs": true,
+     "color": "#a9a08f",
+     "grid": false,
+     "shader": "assets/shaders/stone.glsl"
+    },
+    {
+     "id": "pl",
+     "type": "box",
+     "size": [1.5, 9, 1.5],
+     "pos": [-4.6, 0.6, -128],
+     "abs": true,
+     "repeat": {
+      "n": 15,
+      "step": [0, 0, 16]
+     },
+     "color": "#b9b0a0",
+     "grid": false,
+     "shader": "assets/shaders/stone.glsl"
+    },
+    {
+     "id": "pr",
+     "type": "box",
+     "size": [1.5, 9, 1.5],
+     "pos": [4.6, 0.6, -128],
+     "abs": true,
+     "repeat": {
+      "n": 15,
+      "step": [0, 0, 16]
+     },
+     "color": "#b9b0a0",
+     "grid": false,
+     "shader": "assets/shaders/stone.glsl"
+    },
+    {
+     "id": "top",
+     "type": "box",
+     "size": [12.2, 1.5, 2],
+     "pos": [0, 9.6, -128],
+     "abs": true,
+     "repeat": {
+      "n": 15,
+      "step": [0, 0, 16]
+     },
+     "color": "#b9b0a0",
+     "grid": false,
+     "shader": "assets/shaders/stone.glsl"
+    },
+    {
+     "id": "plat",
+     "type": "cylinder",
+     "size": [26, 1.8, 27],
+     "pos": [0, -1, -182],
+     "abs": true,
+     "color": "#a9a08f",
+     "grid": false
+    },
+    {
+     "id": "ring",
+     "type": "ring",
+     "size": [13, 1.1],
+     "pos": [0, 0.4, -182],
+     "abs": true,
+     "color": "#e2b566",
+     "metal": 1,
+     "rough": 0.28,
+     "grid": false
+    },
+    {
+     "id": "guard",
+     "type": "crowd",
+     "rows": 1,
+     "cols": 2,
+     "spacing": [7, 1],
+     "jitter": 0,
+     "color": "#6d3b36",
+     "pos": [0, 0.6, -160],
+     "abs": true,
+     "anim": "idle"
+    },
+    {
+     "id": "trees",
+     "type": "scatter",
+     "shape": "tree",
+     "count": 1500,
+     "area": [360, 900],
+     "scale": [2.5, 5],
+     "seed": 4
+    }
+   ]
+  },
+  "wood": {
+   "ground": {
+    "seed": 5,
+    "amp": 4,
+    "flat": 10,
+    "scale": 60,
+    "mountains": 0,
+    "color": [0.1, 0.13, 0.045],
+    "dry": [0.24, 0.19, 0.09]
+   },
+   "look": {
+    "sun": {
+     "el": 19,
+     "az": 14,
+     "shadowRadius": 42,
+     "shadowSize": 4096,
+     "intensity": 5.5
+    },
+    "sky": {
+     "env": 0.45
+    },
+    "clouds": {
+     "cover": 0.2,
+     "shadows": 0
+    },
+    "fog": {
+     "density": 0.0012
+    },
+    "beams": {
+     "dust": 0.014,
+     "strength": 1.7,
+     "height": 16,
+     "distance": 85
+    },
+    "wind": {
+     "speed": 11,
+     "dir": 80,
+     "gust": 0.8
+    },
+    "grade": {
+     "exposure": 1.5
+    }
+   },
+   "entities": [
+    {
+     "id": "hero",
+     "type": "dummy",
+     "color": "#7c4038",
+     "path": {
+      "points": [
+       [-1, 0, -26],
+       [1.4, 0, -12],
+       [0, 0, 4]
+      ],
+      "t0": 0,
+      "t1": 20
+     },
+     "anim": "walk"
+    },
+    {
+     "id": "trees",
+     "type": "scatter",
+     "shape": "tree",
+     "count": 620,
+     "area": [3, 120],
+     "scale": [2, 3.8],
+     "seed": 12,
+     "avoid": [
+      [-1, -30, 3.2],
+      [-1, -24, 3.2],
+      [0, -18, 3.2],
+      [1.4, -12, 3.2],
+      [1, -6, 3.2],
+      [0, 0, 3.2],
+      [0, 6, 3.2]
+     ]
+    },
+    {
+     "id": "grass",
+     "type": "scatter",
+     "shape": "grass",
+     "count": 14000,
+     "area": [0, 42],
+     "center": [0, 0, -14],
+     "scale": [0.8, 1.7],
+     "seed": 9
+    },
+    {
+     "id": "rocks",
+     "type": "scatter",
+     "shape": "rock",
+     "count": 90,
+     "area": [3, 60],
+     "scale": [0.2, 0.9],
+     "seed": 6,
+     "avoid": [
+      [0, -20, 3],
+      [1, -12, 3],
+      [0, -4, 3]
+     ]
+    },
+    {
+     "id": "motes",
+     "type": "particles",
+     "preset": "snow",
+     "count": 2600,
+     "size": [0.012, 0.012],
+     "fall": 0.05,
+     "wind": [0.35, 0.02, 0.1],
+     "area": [16, 8, 16],
+     "alpha": 0.7,
+     "color": "#ffe9c0"
+    }
+   ]
+  },
+  "hall": {
+   "ground": {
+    "type": "none"
+   },
+   "look": {
+    "sun": {
+     "el": {
+      "from": 24,
+      "to": 36
+     },
+     "az": {
+      "from": 66,
+      "to": 96
+     },
+     "shadowRadius": 58,
+     "shadowSize": 4096,
+     "intensity": 7
+    },
+    "sky": {
+     "env": 0.16
+    },
+    "clouds": {
+     "cover": 0,
+     "shadows": 0
+    },
+    "fog": {
+     "density": 0,
+     "uniform": 0
+    },
+    "beams": {
+     "dust": 0.02,
+     "strength": 1.5,
+     "height": 400,
+     "distance": 95
+    },
+    "grade": {
+     "exposure": 1.6
+    }
+   },
+   "entities": [
+    {
+     "id": "floor",
+     "type": "floor",
+     "size": [25, 104],
+     "color": "#34363b",
+     "rough": 0.05,
+     "mirror": 0.22,
+     "tile": 2,
+     "reach": 9
+    },
+    {
+     "id": "pl",
+     "type": "box",
+     "size": [1.5, 13, 1.5],
+     "pos": [-8.6, 0, -48],
+     "repeat": {
+      "n": 13,
+      "step": [0, 0, 8]
+     },
+     "color": "#a39c90",
+     "grid": false
+    },
+    {
+     "id": "pr",
+     "type": "box",
+     "size": [1.5, 13, 1.5],
+     "pos": [8.6, 0, -48],
+     "repeat": {
+      "n": 13,
+      "step": [0, 0, 8]
+     },
+     "color": "#a39c90",
+     "grid": false
+    },
+    {
+     "id": "wr",
+     "type": "box",
+     "size": [1, 13, 5],
+     "pos": [12.5, 0, -48],
+     "repeat": {
+      "n": 13,
+      "step": [0, 0, 8]
+     },
+     "color": "#8d877d",
+     "grid": false
+    },
+    {
+     "id": "wt",
+     "type": "box",
+     "size": [1, 3, 104],
+     "pos": [12.5, 10, 0],
+     "color": "#8d877d",
+     "grid": false
+    },
+    {
+     "id": "wl",
+     "type": "box",
+     "size": [1, 13, 104],
+     "pos": [-12.5, 0, 0],
+     "color": "#8d877d",
+     "grid": false
+    },
+    {
+     "id": "roof",
+     "type": "box",
+     "size": [26, 1, 104],
+     "pos": [0, 13, 0],
+     "color": "#6f6a62",
+     "grid": false
+    },
+    {
+     "id": "end",
+     "type": "box",
+     "size": [26, 13, 1],
+     "pos": [0, 0, -52],
+     "color": "#6f6a62",
+     "grid": false
+    },
+    {
+     "id": "ring",
+     "type": "ring",
+     "size": [3.4, 0.13],
+     "pos": [0, 2.6, -50.6],
+     "color": "#000000",
+     "emissive": "#ff9d4d",
+     "glow": 7,
+     "grid": false
+    },
+    {
+     "id": "rl",
+     "type": "light",
+     "pos": [0, 6, -48],
+     "color": "#ff9d4d",
+     "intensity": 420,
+     "range": 60
+    },
+    {
+     "id": "hero",
+     "type": "dummy",
+     "color": "#2f3540",
+     "path": {
+      "points": [
+       [-1.2, 0, 17],
+       [-1.2, 0, -8]
+      ],
+      "t0": 0,
+      "t1": 18.5
+     },
+     "anim": "walk"
+    },
+    {
+     "id": "motes",
+     "type": "particles",
+     "preset": "snow",
+     "count": 2400,
+     "size": [0.01, 0.01],
+     "fall": 0.03,
+     "wind": [0.08, 0.01, 0.05],
+     "area": [14, 8, 14],
+     "alpha": 0.6,
+     "color": "#ffe9c0"
+    }
+   ]
+  },
+  "night": {
+   "ground": {
+    "type": "none"
+   },
+   "look": {
+    "sun": {
+     "el": 34,
+     "az": 150,
+     "intensity": 0.35,
+     "color": [0.5, 0.62, 1],
+     "shadowRadius": 45
+    },
+    "sky": {
+     "zenith": [0.006, 0.009, 0.022],
+     "horizon": [0.03, 0.034, 0.06],
+     "env": 0.5
+    },
+    "clouds": {
+     "cover": 0,
+     "shadows": 0
+    },
+    "fog": {
+     "density": 0.006,
+     "falloff": 0.02,
+     "color": [0.03, 0.034, 0.06]
+    },
+    "beams": {
+     "dust": 0.012,
+     "strength": 0.5,
+     "height": 60,
+     "distance": 80
+    },
+    "lens": {
+     "bloom": 0.09,
+     "streak": 0.12,
+     "halation": 0.12
+    },
+    "grade": {
+     "exposure": 1.7,
+     "shadows": [0.86, 1, 1.12]
+    }
+   },
+   "entities": [
+    {
+     "id": "floor",
+     "type": "floor",
+     "size": [200, 200],
+     "color": "#24272c",
+     "rough": 0.05,
+     "mirror": 0.12,
+     "puddles": 0.62,
+     "rain": 1,
+     "tile": 1.5,
+     "reach": 14
+    },
+    {
+     "id": "ring",
+     "type": "ring",
+     "size": [6, 0.16],
+     "pos": [0, -0.6, -36],
+     "color": "#000000",
+     "emissive": "#4fd2ff",
+     "glow": 9,
+     "grid": false
+    },
+    {
+     "id": "rl",
+     "type": "light",
+     "pos": [0, 5.4, -35.4],
+     "color": "#5fd0ff",
+     "intensity": 1500,
+     "range": 90,
+     "shadow": true
+    },
+    {
+     "id": "cl",
+     "type": "cylinder",
+     "size": [0.55, 9],
+     "pos": [-7, 0, -30],
+     "repeat": {
+      "n": 7,
+      "step": [0, 0, 7]
+     },
+     "color": "#5c6068",
+     "grid": false
+    },
+    {
+     "id": "cr",
+     "type": "cylinder",
+     "size": [0.55, 9],
+     "pos": [7, 0, -30],
+     "repeat": {
+      "n": 7,
+      "step": [0, 0, 7]
+     },
+     "color": "#5c6068",
+     "grid": false
+    },
+    {
+     "id": "bl",
+     "type": "box",
+     "size": [16, 34, 15],
+     "pos": [-26, 0, -62],
+     "repeat": {
+      "n": 5,
+      "step": [0, 0, 20]
+     },
+     "color": "#30343b",
+     "grid": false
+    },
+    {
+     "id": "br",
+     "type": "box",
+     "size": [16, 42, 15],
+     "pos": [26, 0, -62],
+     "repeat": {
+      "n": 5,
+      "step": [0, 0, 20]
+     },
+     "color": "#30343b",
+     "grid": false
+    },
+    {
+     "id": "nl",
+     "type": "box",
+     "size": [0.22, 20, 0.22],
+     "pos": [-17.9, 3, -54.4],
+     "repeat": {
+      "n": 5,
+      "step": [0, 0, 20]
+     },
+     "color": "#000000",
+     "emissive": "#ff7a2a",
+     "glow": 7,
+     "grid": false
+    },
+    {
+     "id": "nr",
+     "type": "box",
+     "size": [0.22, 0.22, 11],
+     "pos": [17.9, 6, -62],
+     "repeat": {
+      "n": 5,
+      "step": [0, 0, 20]
+     },
+     "color": "#000000",
+     "emissive": "#ff2f6d",
+     "glow": 7,
+     "grid": false
+    },
+    {
+     "id": "nr2",
+     "type": "box",
+     "size": [0.22, 0.22, 11],
+     "pos": [17.9, 9, -62],
+     "repeat": {
+      "n": 5,
+      "step": [0, 0, 20]
+     },
+     "color": "#000000",
+     "emissive": "#ff2f6d",
+     "glow": 7,
+     "grid": false
+    },
+    {
+     "id": "s1",
+     "type": "light",
+     "spot": 17,
+     "pos": [-7, 9.4, 2],
+     "aim": [2.6, -9, 0],
+     "color": "#ffc98f",
+     "intensity": 1500,
+     "range": 40,
+     "shadow": true,
+     "beam": 1.2
+    },
+    {
+     "id": "s2",
+     "type": "light",
+     "spot": 17,
+     "pos": [7, 9.4, -12],
+     "aim": [-2.6, -9, 0],
+     "color": "#ffc98f",
+     "intensity": 1500,
+     "range": 40,
+     "shadow": true,
+     "beam": 1.2
+    },
+    {
+     "id": "sweep",
+     "type": "light",
+     "spot": 11,
+     "pos": [-15, 7.5, -20],
+     "aim": {
+      "keys": [
+       [
+        20,
+        [30, -9, 3]
+       ],
+       [
+        25,
+        [15, -9, 30]
+       ]
+      ],
+      "ease": "inout"
+     },
+     "color": "#dfeaff",
+     "intensity": 7000,
+     "range": 90,
+     "shadow": true,
+     "beam": 1.1,
+     "show": [19, 40]
+    },
+    {
+     "id": "hero",
+     "type": "dummy",
+     "color": "#3a3f49",
+     "path": {
+      "points": [
+       [0, 0, 7],
+       [0, 0, -30]
+      ],
+      "t0": 0,
+      "t1": 27.4
+     },
+     "anim": "walk"
+    },
+    {
+     "id": "people",
+     "type": "crowd",
+     "rows": 4,
+     "cols": 5,
+     "spacing": [2.1, 3.4],
+     "jitter": 0.9,
+     "color": "#40454f",
+     "armed": false,
+     "seed": 3,
+     "path": {
+      "points": [
+       [0, 0, -40],
+       [0, 0, -3]
+      ],
+      "t0": 0,
+      "t1": 32
+     },
+     "anim": "walk"
+    },
+    {
+     "id": "rain",
+     "type": "particles",
+     "preset": "rain",
+     "count": 9000
+    }
+   ]
+  }
+ },
+ "shots": [
+  {
+   "name": "Зеркало",
+   "set": "salt",
+   "at": 0,
+   "dur": 7.2,
+   "transition": {
+    "type": "fade",
+    "dur": 2.4
+   },
+   "camera": {
+    "pos": {
+     "from": [7, 0.4, 34],
+     "to": [1.6, 1, 9],
+     "ease": "out"
+    },
+    "look": {
+     "from": [0, 4.2, 0],
+     "to": [0, 2.1, 0]
+    },
+    "lens": 32,
+    "fstop": 5.6
+   },
+   "text": [
+    {
+     "style": "title",
+     "text": "Cinematic Engine",
+     "t0": 1.4,
+     "t1": 6.2,
+     "y": 0.36,
+     "fade": 0.9
+    }
+   ]
+  },
+  {
+   "name": "Колонна",
+   "set": "salt",
+   "at": 20,
+   "dur": 4.8,
+   "camera": {
+    "pos": {
+     "from": [-2, 0.9, 44],
+     "to": [6, 0.9, 42]
+    },
+    "look": {
+     "from": [-8, 3.6, -6],
+     "to": [0, 3.6, -6]
+    },
+    "lens": 70,
+    "fstop": 4
+   },
+   "text": [
+    {
+     "style": "lower",
+     "text": "Отражения воды и силуэты",
+     "t0": 0.5,
+     "t1": 4.2
+    }
+   ]
+  },
+  {
+   "name": "Пролёт",
+   "set": "lake",
+   "at": 0,
+   "dur": 7.2,
+   "camera": {
+    "type": "path",
+    "abs": true,
+    "points": [
+     [62, 4, 128],
+     [26, 2, 92],
+     [4, 3.4, 58],
+     [0, 3.8, 10],
+     [0, 4.4, -60],
+     [0, 6.2, -128]
+    ],
+    "look": {
+     "from": [0, 4.5, -20],
+     "to": [0, 13, -182],
+     "ease": "in"
+    },
+    "ease": "inout",
+    "lens": 24,
+    "fstop": 8
+   },
+   "text": [
+    {
+     "style": "lower",
+     "text": "Пролёт камеры со смазом движения",
+     "t0": 0.6,
+     "t1": 5
+    }
+   ]
+  },
+  {
+   "name": "День за семь секунд",
+   "set": "lake",
+   "at": 30,
+   "dur": 7.2,
+   "camera": {
+    "abs": true,
+    "pos": {
+     "from": [46, 13, 96],
+     "to": [40, 19, 84]
+    },
+    "look": [0, 6, -10],
+    "lens": 28,
+    "fstop": 11
+   },
+   "look": {
+    "sun": {
+     "el": {
+      "keys": [
+       [0, 3],
+       [3.6, 52],
+       [7.2, 3]
+      ],
+      "ease": "inout"
+     },
+     "az": {
+      "from": 82,
+      "to": 278,
+      "ease": "linear"
+     }
+    },
+    "clouds": {
+     "speed": 150
+    }
+   },
+   "text": [
+    {
+     "style": "lower",
+     "text": "Динамические тени: целый день за семь секунд",
+     "t0": 0.8,
+     "t1": 5.6
+    }
+   ]
+  },
+  {
+   "name": "Лес",
+   "set": "wood",
+   "at": 2,
+   "dur": 4.8,
+   "camera": {
+    "type": "follow",
+    "target": "hero",
+    "offset": {
+     "from": [-1.8, 1.1, -5.4],
+     "to": [-0.8, 1.5, -4]
+    },
+    "look": {
+     "target": "hero",
+     "offset": [0, 2.3, 6]
+    },
+    "focus": "hero",
+    "lens": 28,
+    "fstop": 2.8,
+    "hand": 0.8
+   },
+   "text": [
+    {
+     "style": "lower",
+     "text": "Лучи сквозь деревья и порывы ветра",
+     "t0": 0.5,
+     "t1": 4.2
+    }
+   ]
+  },
+  {
+   "name": "Зал",
+   "set": "hall",
+   "at": 0,
+   "dur": 7.2,
+   "camera": {
+    "pos": {
+     "from": [4.6, 0.7, 36],
+     "to": [-3.4, 1.5, 25]
+    },
+    "look": {
+     "from": [-1, 3.6, -10],
+     "to": [0, 4.2, -20]
+    },
+    "lens": 24,
+    "fstop": 5.6
+   },
+   "text": [
+    {
+     "style": "lower",
+     "text": "Объёмный свет и глянцевый пол",
+     "t0": 0.8,
+     "t1": 5.6
+    }
+   ]
+  },
+  {
+   "name": "Перевод фокуса",
+   "set": "hall",
+   "at": 7.2,
+   "dur": 4.8,
+   "camera": {
+    "type": "follow",
+    "target": "hero",
+    "offset": {
+     "from": [1.5, 0.75, -2.7],
+     "to": [-0.2, 1.05, -2.3]
+    },
+    "look": {
+     "target": "hero",
+     "offset": [-0.3, 1.45, 2]
+    },
+    "focus": {
+     "from": [0, 6, -50],
+     "to": "hero",
+     "t0": 1.2,
+     "t1": 2.6
+    },
+    "lens": 45,
+    "fstop": 1.4,
+    "hand": 0.6
+   },
+   "text": [
+    {
+     "style": "lower",
+     "text": "Перевод фокуса и боке",
+     "t0": 0.5,
+     "t1": 4.2
+    }
+   ]
+  },
+  {
+   "name": "Ночной дождь",
+   "set": "night",
+   "at": 0,
+   "dur": 7.2,
+   "camera": {
+    "pos": {
+     "from": [2.4, 0.32, 20],
+     "to": [0.6, 1, 11.5]
+    },
+    "look": {
+     "from": [0, 3.4, -36],
+     "to": [0, 4.4, -36]
+    },
+    "lens": 26,
+    "fstop": 2.8,
+    "focus": "hero"
+   },
+   "look": {
+    "sun": {
+     "intensity": {
+      "keys": [
+       [4.3, 0.35],
+       [4.36, 14],
+       [4.5, 2],
+       [4.6, 10],
+       [5.1, 0.35]
+      ],
+      "ease": "linear"
+     }
+    },
+    "sky": {
+     "brightness": {
+      "keys": [
+       [4.3, 1],
+       [4.36, 14],
+       [4.5, 3],
+       [4.6, 10],
+       [5.1, 1]
+      ],
+      "ease": "linear"
+     }
+    }
+   },
+   "text": [
+    {
+     "style": "lower",
+     "text": "Мокрый асфальт, неон, дождь, молния",
+     "t0": 0.8,
+     "t1": 5.6
+    }
+   ]
+  },
+  {
+   "name": "Прожектор",
+   "set": "night",
+   "at": 20,
+   "dur": 4.8,
+   "camera": {
+    "type": "orbit",
+    "target": {
+     "target": "hero",
+     "offset": [0, 1.5, 0]
+    },
+    "angle": {
+     "from": 38,
+     "to": 64
+    },
+    "radius": {
+     "from": 7.6,
+     "to": 6.2
+    },
+    "height": -0.7,
+    "lens": 38,
+    "fstop": 1.8,
+    "hand": 0.5
+   },
+   "text": [
+    {
+     "style": "lower",
+     "text": "Тени от прожектора и ламп",
+     "t0": 0.5,
+     "t1": 4.2
+    }
+   ]
+  },
+  {
+   "name": "Башня",
+   "set": "salt",
+   "at": 40,
+   "dur": 7.2,
+   "speed": {
+    "keys": [
+     [0, 1],
+     [1.15, 1],
+     [1.35, 0.2],
+     [4.6, 0.2],
+     [5.6, 1]
+    ],
+    "ease": "inout"
+   },
+   "camera": {
+    "type": "orbit",
+    "target": [0, 4.3, 0],
+    "angle": {
+     "from": 12,
+     "to": 52
+    },
+    "radius": {
+     "from": 19,
+     "to": 16
+    },
+    "height": -3.2,
+    "lens": 26,
+    "fstop": 5.6,
+    "shake": [
+     {
+      "t": 41.2,
+      "amp": 1.6,
+      "decay": 5
+     }
+    ]
+   },
+   "look": {
+    "sun": {
+     "el": 9,
+     "az": 215
+    }
+   },
+   "text": [
+    {
+     "style": "lower",
+     "text": "Физика разрушений в замедлении",
+     "t0": 2,
+     "t1": 6
+    }
+   ]
+  },
+  {
+   "name": "Облака",
+   "set": "salt",
+   "at": 60,
+   "dur": 4.8,
+   "camera": {
+    "pos": [0, 1.6, 0],
+    "look": {
+     "from": [-6, 3.4, -10],
+     "to": [-5, 3.6, -10]
+    },
+    "lens": 30,
+    "fstop": 8
+   },
+   "look": {
+    "sun": {
+     "el": {
+      "from": 9,
+      "to": 4,
+      "ease": "linear"
+     },
+     "az": 196
+    },
+    "clouds": {
+     "speed": 170,
+     "cover": 0.55,
+     "live": true
+    }
+   },
+   "text": [
+    {
+     "style": "lower",
+     "text": "Объёмные облака",
+     "t0": 0.5,
+     "t1": 4.2
+    }
+   ]
+  },
+  {
+   "name": "Финал",
+   "set": "salt",
+   "at": 80,
+   "dur": 7.2,
+   "camera": {
+    "pos": {
+     "from": [1.4, 1.1, 11],
+     "to": [-3, 15, 48],
+     "ease": "inout"
+    },
+    "look": {
+     "from": [0, 2.4, 0],
+     "to": [0, 8, -20],
+     "ease": "inout"
+    },
+    "lens": 30,
+    "fstop": 5.6
+   },
+   "look": {
+    "sun": {
+     "el": 2.6
+    }
+   },
+   "text": [
+    {
+     "style": "title",
+     "text": "Cinematic Engine",
+     "t0": 2.6,
+     "t1": 7.6,
+     "y": 0.33,
+     "fade": 0.9
+    },
+    {
+     "style": "subtitle",
+     "text": "весь ролик описан в одном JSON",
+     "t0": 3.4,
+     "t1": 7.6,
+     "y": 0.43,
+     "fade": 0.9
+    }
+   ]
+  }
+ ]
+}

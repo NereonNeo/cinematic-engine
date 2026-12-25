@@ -26,6 +26,7 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 // t - время плана, st - время площадки (с учётом замедления)
 export function evalCamera(c, t, dur, st, ctx, H) {
+  if (c.abs) ctx = { ...ctx, heightAt: () => 0, free: true }; // Y от нуля, а не от земли: нужно над водой
   const u = clamp(t / dur), g = k => val(lin(c[k]), t, dur); let pos, look, obj = null, fov = c.fov !== undefined ? g('fov') : mmToFov(g('lens') ?? 35);
   const type = c.type || 'move';
   if (type === 'orbit') {
@@ -38,7 +39,7 @@ export function evalCamera(c, t, dur, st, ctx, H) {
     const q = curveOf(c.points, ctx).getPointAt(ease(c.ease || 'linear', u)); pos = [q.x, q.y, q.z]; look = point(c.look || [0, 1.5, 0], t, dur, st, ctx);
   } else { pos = point(c.pos || [0, 1.7, 8], t, dur, st, ctx); look = point(c.look || [0, 1.5, 0], t, dur, st, ctx); }
   if (type === 'dollyzoom') { const p0 = point(c.pos, 0, dur, st, ctx), l0 = point(c.look, 0, dur, st, ctx); fov = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * dist(p0, l0) / dist(pos, look)) * 180 / Math.PI; }
-  pos[1] = Math.max(pos[1], ctx.heightAt(pos[0], pos[2]) + .25);
+  if (!ctx.free) pos[1] = Math.max(pos[1], ctx.heightAt(pos[0], pos[2]) + .25);
   // рука оператора и тряска от событий
   let roll = (g('roll') ?? 0) * Math.PI / 180; const hand = g('hand') ?? 0, d = dist(pos, look);
   const n = (a, b, e) => Math.sin(t * a + b) * .6 + Math.sin(t * a * 2.13 + e) * .3 + Math.sin(t * a * 5.7 + b * 1.7) * .1;

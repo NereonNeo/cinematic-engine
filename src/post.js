@@ -21,14 +21,37 @@ void main(){
 const VOLB = `uniform sampler2D tVol; uniform vec2 uDir; void main(){ vec4 c = texture(tVol, vUv); float ws = 1.0; vec2 a = c.xy;
   for (int i = -3; i <= 3; i++) { if (i == 0) continue; vec4 s = texture(tVol, vUv + uDir*float(i)*1.5); float w = exp(-0.18*float(i*i))/(1.0 + abs(s.w - c.w)/(0.03*min(c.w, 2e4) + 0.3)*8.0); a += s.xy*w; ws += w; }
   o = vec4(a/ws, 0.0, c.w); }`;
-const COMP = G.DEPTH_FN + /* glsl */`layout(location=1) out vec4 o2; uniform sampler2D tScene, tAO, tVol; uniform vec3 uSunCol; uniform vec2 uHalf;
+// Лучи прожекторов: шагаем только внутри конуса, поэтому узкий луч не мерцает. До четырёх сразу.
+const NS = 4, SPOTS = G.DEPTH_FN + ATMO + /* glsl */`
+uniform vec3 uCR, uCU, uCF, uCP; uniform vec4 uBeam; uniform int uN; uniform vec3 uSP[${NS}], uSD[${NS}], uSC[${NS}]; uniform vec4 uSA[${NS}]; uniform mat4 uSSM[${NS}]; ${Array.from({ length: NS }, (_, i) => `uniform sampler2DShadow tS${i};`).join(' ')}
+float hg(float m, float g){ float d = 1.0 + g*g - 2.0*g*m; return (1.0 - g*g)/(d*sqrt(d)); }
+float lit(int i, vec3 p){ if (uSA[i].w < 0.5) return 1.0; vec4 s = uSSM[i]*vec4(p, 1.0); if (s.w <= 0.0) return 0.0; s.xyz /= s.w; if (any(lessThan(s.xyz, vec3(0.0))) || any(greaterThan(s.xyz, vec3(1.0)))) return 1.0; vec3 q = vec3(s.xy, s.z - 0.0004);
+  ${Array.from({ length: NS }, (_, i) => `if (i == ${i}) return texture(tS${i}, q);`).join(' ')} return 1.0; }
+void main(){
+  float d0 = texture(tDepth, vUv).r, z = d0 >= 0.999999 ? 1e6 : linZ(d0); vec3 wd = uCR*((vUv.x*2.0 - 1.0)*uProj.x) + uCU*((vUv.y*2.0 - 1.0)*uProj.y) + uCF; float len = length(wd); vec3 dir = wd/len, C = vec3(0.0); float L = min(z*len, 400.0), j = fract(ign(gl_FragCoord.xy) + uTime*61.0);
+  for (int i = 0; i < uN; i++) {
+    vec3 co = uCP - uSP[i]; float c2 = uSA[i].x*uSA[i].x, dv = dot(dir, uSD[i]), cv = dot(co, uSD[i]), a = dv*dv - c2, b = dv*cv - dot(dir, co)*c2, c = cv*cv - dot(co, co)*c2, h = b*b - a*c, t0 = 0.0, t1 = L; if (h < 0.0 && a < 0.0) continue;
+    h = sqrt(max(h, 0.0)); float r0 = (-b - h)/a, r1 = (-b + h)/a, lo = min(r0, r1), hi = max(r0, r1);
+    if (a < 0.0) { t0 = max(lo, 0.0); t1 = min(hi, L); if (cv + dv*0.5*(lo + hi) < 0.0) continue; } else if (dv > 0.0) t0 = max(hi, 0.0); else t1 = min(lo, L);
+    float far = (uSA[i].z - cv)/(abs(dv) > 1e-4 ? dv : 1e-4); if (dv > 0.0) t1 = min(t1, far); else t0 = max(t0, far); if (t1 <= t0) continue;
+    float ds = (t1 - t0)/24.0, s = 0.0;
+    for (int k = 0; k < 24; k++) { vec3 p = uCP + dir*(t0 + (float(k) + j)*ds), l = p - uSP[i]; float r = length(l); l /= max(r, 1e-3); float cone = smoothstep(uSA[i].x, uSA[i].y, dot(l, uSD[i]));
+      if (cone > 0.0) s += cone*lit(i, p)/max(r*r, 0.6)*mix(1.0, hg(dot(l, -dir), 0.5), 0.6)*(0.6 + 0.8*aN(p.xz*0.5 + p.y*0.6 + uTime*0.25)); }
+    C += uSC[i]*s*ds;
+  }
+  o = vec4(min(C*uBeam.y, vec3(14.0)), z);
+}`;
+const SPOTB = `uniform sampler2D tVol; uniform vec2 uDir; void main(){ vec4 c = texture(tVol, vUv); float ws = 1.0; vec3 a = c.rgb;
+  for (int i = -4; i <= 4; i++) { if (i == 0) continue; vec4 s = texture(tVol, vUv + uDir*float(i)*1.5); float w = exp(-0.12*float(i*i))/(1.0 + abs(s.w - c.w)/(0.03*min(c.w, 2e4) + 0.3)*8.0); a += s.rgb*w; ws += w; }
+  o = vec4(a/ws, c.w); }`;
+const COMP = G.DEPTH_FN + /* glsl */`layout(location=1) out vec4 o2; uniform sampler2D tScene, tAO, tVol, tSpot; uniform vec3 uSunCol; uniform vec2 uHalf; uniform float uSpotOn;
 void main(){
   float d = texture(tDepth, vUv).r, z = d >= 0.999999 ? 1e7 : linZ(d); vec3 c = texture(tScene, vUv).rgb*texture(tAO, vUv).r;
   if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
-  vec2 hp = vUv*uHalf - 0.5, f = fract(hp), b = (floor(hp) + 0.5)/uHalf, a = vec2(0.0); float ws = 0.0, zq = min(z, 1e6);
+  vec2 hp = vUv*uHalf - 0.5, f = fract(hp), b = (floor(hp) + 0.5)/uHalf, a = vec2(0.0); vec3 sp = vec3(0.0); float ws = 0.0, zq = min(z, 1e6);
   for (int k = 0; k < 4; k++) { vec2 q = vec2(float(k & 1), float(k >> 1)); vec4 s = texture(tVol, b + q/uHalf);
-    float w = (mix(1.0 - f.x, f.x, q.x)*mix(1.0 - f.y, f.y, q.y) + 1e-3)/(1e-3 + abs(s.w - zq)/(0.04*min(zq, 2e4) + 0.3)); a += s.xy*w; ws += w; }
-  a /= ws; o = vec4(c*a.y + uSunCol*a.x, 1.0); o2 = vec4(z, 0.0, 0.0, 1.0);
+    float w = (mix(1.0 - f.x, f.x, q.x)*mix(1.0 - f.y, f.y, q.y) + 1e-3)/(1e-3 + abs(s.w - zq)/(0.04*min(zq, 2e4) + 0.3)); a += s.xy*w; ws += w; if (uSpotOn > 0.5) sp += texture(tSpot, b + q/uHalf).rgb*w; }
+  a /= ws; o = vec4(c*a.y + uSunCol*a.x + sp/ws, 1.0); o2 = vec4(z, 0.0, 0.0, 1.0);
 }`;
 const FILM = custom => /* glsl */`
 uniform sampler2D tColor, tBloom, tStreak, tGhost, tShaft; uniform vec2 uRes, uGrain; uniform float uExposure, uF24, uTime; uniform vec4 uLens, uGlow, uGrade; uniform vec3 uSh, uHi, uTint;
@@ -66,7 +89,8 @@ export class Post {
     const D = { tDepth: dp, tLinZ: z, uProj: pr, uEdge: ed }; this.films = new Map();
     this.ao = new FSPass(G.AO_FRAG, { ...D, uRes: v2(), uFrame: f(), uAO: { value: new THREE.Vector2(1.4, 1.1) } }); this.aoB = new FSPass(G.AO_BLUR, { tAO: n(), uDir: v2() });
     this.vol = new FSPass(VOL, { ...U, ...D, ...this.cam, tSM: n(), uSM: { value: new THREE.Matrix4() }, uSMOn: f(), uBeam: v4() }); this.volB = new FSPass(VOLB, { tVol: n(), uDir: v2() });
-    this.comp = new FSPass(COMP, { ...D, tScene: n(), tAO: n(), tVol: n(), uSunCol: U.uSunCol, uHalf: v2() });
+    const arr = m => ({ value: Array.from({ length: NS }, m) }); this.spot = new FSPass(SPOTS, { ...U, ...D, ...this.cam, uBeam: this.vol.u.uBeam, uN: f(), uSP: arr(() => new THREE.Vector3()), uSD: arr(() => new THREE.Vector3()), uSC: arr(() => new THREE.Vector3()), uSA: arr(() => new THREE.Vector4()), uSSM: arr(() => new THREE.Matrix4()), ...Object.fromEntries(Array.from({ length: NS }, (_, i) => ['tS' + i, n()])) }); this.spotB = new FSPass(SPOTB, { tVol: n(), uDir: v2() });
+    this.comp = new FSPass(COMP, { ...D, tScene: n(), tAO: n(), tVol: n(), tSpot: n(), uSpotOn: f(), uSunCol: U.uSunCol, uHalf: v2() });
     const dof = this.dofU = v3(); this.coc = new FSPass(G.COC_FRAG, { ...D, uRes: v2(), uDof: dof }); this.dof = new FSPass(G.DOF_FRAG, { ...D, uRes: v2(), uDof: dof, tColor: n(), tCoc: n() });
     this.mb = new FSPass(G.MB_FRAG, { ...D, tColor: n(), uReproj: { value: new THREE.Matrix4() }, uInvVP: { value: new THREE.Matrix4() }, uRes: v2(), uShutter: f(1), uMaxPx: f(70), uObj: v4() });
     this.down = new FSPass(G.DOWN_FRAG, { tSrc: n(), uTexel: v2(), uKaris: f() }); this.up = new FSPass(G.UP_FRAG, { tSrc: n(), tAdd: n(), uTexel: v2(), uW: f(.62) });
@@ -82,12 +106,12 @@ export class Post {
     if (this.w === w && this.h === h && this.s === samples) return; this.all?.forEach(t => { t.depthTexture?.dispose(); t.dispose(); }); Object.assign(this, { w, h, s: samples });
     const dt = new THREE.DepthTexture(w, h, THREE.UnsignedIntType), hw = Math.ceil(w / 2), hh = Math.ceil(h / 2), qw = Math.ceil(w / 4), qh = Math.ceil(h / 4);
     const N = { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
-    this.main = rt(w, h, { samples, depthBuffer: true, depthTexture: dt }); this.a1 = rt(hw, hh); this.a2 = rt(hw, hh); this.v1 = rt(hw, hh, N); this.v2 = rt(hw, hh, N);
+    this.main = rt(w, h, { samples, depthBuffer: true, depthTexture: dt }); this.a1 = rt(hw, hh); this.a2 = rt(hw, hh); this.v1 = rt(hw, hh, N); this.v2 = rt(hw, hh, N); this.s1 = rt(hw, hh, N); this.s2 = rt(hw, hh, N);
     this.cRT = rt(w, h, { count: 2 }); Object.assign(this.cRT.textures[1], N); this.dRT = rt(w, h); this.mRT = rt(w, h); this.cocRT = rt(w / 8, h / 8);
     this.mips = []; this.ups = []; let a = hw, b = hh; for (let i = 0; i < 6; i++) { this.mips.push(rt(a, b)); if (i < 5) this.ups.push(rt(a, b)); a = Math.max(2, Math.ceil(a / 2)); b = Math.max(2, Math.ceil(b / 2)); }
     this.br = rt(qw, qh); this.shRT = rt(qw, qh); this.st = []; this.su = []; let s = qw; for (let i = 0; i < 5; i++) { s = Math.max(2, Math.ceil(s / 2)); this.st.push(rt(s, qh)); if (i < 4) this.su.push(rt(s, qh)); }
     this.gh = [rt(qw / 2, qh / 2), rt(qw / 4, qh / 4)]; this.sub = rt(w, h); this.ac = [rt(w, h), rt(w, h)];
-    this.all = [this.main, this.a1, this.a2, this.v1, this.v2, this.cRT, this.dRT, this.mRT, this.cocRT, ...this.mips, ...this.ups, this.br, this.shRT, ...this.st, ...this.su, ...this.gh, this.sub, ...this.ac];
+    this.all = [this.main, this.a1, this.a2, this.v1, this.v2, this.s1, this.s2, this.cRT, this.dRT, this.mRT, this.cocRT, ...this.mips, ...this.ups, this.br, this.shRT, ...this.st, ...this.su, ...this.gh, this.sub, ...this.ac];
   }
   // o: { L, sun, prevVP, dof:[K px·м, фокус м, макс px], obj, frame, custom }
   render(scene, cam, o, out = null) {
@@ -99,7 +123,12 @@ export class Post {
     blur(this.aoB, 'tAO', this.a1, this.a2);
     const sm = o.sun.shadow.map?.depthTexture; this.vol.u.tSM.value = sm || null; this.vol.u.uSMOn.value = sm ? 1 : 0; if (sm) this.vol.u.uSM.value.copy(o.sun.shadow.matrix);
     this.vol.u.uBeam.value.set(L.beams.strength, L.beams.dust, L.beams.height, L.beams.distance); this.vol.render(r, this.v1); blur(this.volB, 'tVol', this.v1, this.v2);
-    const c = this.comp.u; c.tScene.value = this.main.texture; c.tAO.value = this.a1.texture; c.tVol.value = this.v1.texture; c.uHalf.value.set(this.v1.width, this.v1.height); this.comp.render(r, this.cRT); this.lz.value = this.cRT.textures[1];
+    const sl = (o.spots || []).filter(l => l.visible && l.intensity > 0).slice(0, NS), su = this.spot.u; this.comp.u.uSpotOn.value = sl.length ? 1 : 0;
+    if (sl.length) {
+      su.uN.value = sl.length; sl.forEach((l, i) => { const A = su.uSP.value[i].setFromMatrixPosition(l.matrixWorld), m = l.shadow.map?.depthTexture; su.uSD.value[i].setFromMatrixPosition(l.target.matrixWorld).sub(A).normalize(); su.uSC.value[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * l.userData.beam); su.uSA.value[i].set(Math.cos(l.angle), Math.cos(l.angle * (1 - l.penumbra)), l.distance || 80, l.castShadow && m ? 1 : 0); su.uSSM.value[i].copy(l.shadow.matrix); su['tS' + i].value = m || null; });
+      this.spot.render(r, this.s1); blur(this.spotB, 'tVol', this.s1, this.s2);
+    }
+    const c = this.comp.u; c.tSpot.value = this.s1.texture; c.tScene.value = this.main.texture; c.tAO.value = this.a1.texture; c.tVol.value = this.v1.texture; c.uHalf.value.set(this.v1.width, this.v1.height); this.comp.render(r, this.cRT); this.lz.value = this.cRT.textures[1];
     this.edge.value = X.edge * sc; this.dofU.value.set(o.dof[0], o.dof[1], Math.max(o.dof[2], X.edge * sc + 1)); this.coc.u.uRes.value.set(this.cocRT.width, this.cocRT.height); this.coc.render(r, this.cocRT);
     this.dof.u.tColor.value = this.cRT.textures[0]; this.dof.u.tCoc.value = this.cocRT.texture; this.dof.u.uRes.value.set(w, h); this.dof.render(r, this.dRT);
     const m = this.mb.u; m.uInvVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); m.uReproj.value.multiplyMatrices(o.prevVP, m.uInvVP.value); m.uObj.value.fromArray(o.obj || [0, 0, 0, 0]); m.uMaxPx.value = 70 * Math.max(1, sc); m.uRes.value.set(w, h); m.tColor.value = this.dRT.texture; this.mb.render(r, this.mRT);
