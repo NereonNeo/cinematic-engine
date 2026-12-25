@@ -19,19 +19,20 @@ function mix(F, total, out) {
   const bus = r => L.map((a, i) => ((a.role || 'sfx') === r ? `[a${i}]` : '')).join(''), cnt = r => L.filter(a => (a.role || 'sfx') === r).length, B = [];
   for (const r of ['voice', 'music', 'sfx']) if (cnt(r)) { n.push(`${bus(r)}amix=inputs=${cnt(r)}:normalize=0[${r}]`); B.push(r); }
   if (B.includes('voice') && B.includes('music')) n.push('[voice]asplit=2[voice1][key]', '[music][key]sidechaincompress=threshold=0.03:ratio=6:attack=40:release=500[music1]');
-  const m = B.map(r => (B.includes('voice') && B.includes('music') && r !== 'sfx' ? `[${r}1]` : `[${r}]`)).join(''); n.push(`${m}amix=inputs=${B.length}:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,atrim=0:${total}[o]`);
+  const m = B.map(r => (B.includes('voice') && B.includes('music') && r !== 'sfx' ? `[${r}1]` : `[${r}]`)).join(''); n.push(`${m}amix=inputs=${B.length}:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=sample_fmts=s16:channel_layouts=stereo,atrim=0:${total}[o]`);
   run([...L.flatMap(a => ['-i', a.src]), '-filter_complex', n.join(';'), '-map', '[o]', out]); return true;
 }
 
+const temp = []; // временные файлы удаляются и при сбое
 const t0 = Date.now(), sec = () => ((Date.now() - t0) / 1e3).toFixed(1); let code = 0;
 try {
   if (A.video) {
     const ws = await Promise.all(Array.from({ length: +A.workers || 2 }, open)), P = ws[0][1], [total, fps] = await P.evaluate('[cine.total, cine.film.fps]'), a = Math.round((+A.from || 0) * fps), b = Math.round(Math.min(+A.to || total, total) * fps), S = 192, jobs = []; for (let i = a; i < b; i += S) jobs.push([i, Math.min(b, i + S)]);
-    const parts = jobs.map((_, i) => path.join(root, `out/part_${process.pid}_${i}.h264`)); let k = 0, done = 0;
+    const F = JSON.parse(fs.readFileSync(path.join(root, film))), raw = path.join(root, `out/video_${process.pid}.h264`), wav = path.join(root, `out/mix_${process.pid}.wav`), parts = jobs.map((_, i) => path.join(root, `out/part_${process.pid}_${i}.h264`)); temp.push(raw, wav, ...parts); const snd = mix(F, total, wav); let k = 0, done = 0;
     await Promise.all(ws.map(async ([, p]) => { while (k < jobs.length) { const i = k++, [x, y] = jobs[i]; const s = await p.evaluate(async (x, y, m) => { const B = await cine.encode(x, y, m); return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(B); }); }, x, y, (+A.mbps || 16) * 1e6); fs.writeFileSync(parts[i], Buffer.from(s, 'base64')); done += y - x; console.log(`${done}/${b - a} кадров, ${sec()} с`); } }));
-    const raw = path.join(root, `out/video_${process.pid}.h264`), wav = path.join(root, `out/mix_${process.pid}.wav`); fs.writeFileSync(raw, Buffer.concat(parts.map(f => fs.readFileSync(f)))); parts.forEach(f => fs.unlinkSync(f));
-    const F = JSON.parse(fs.readFileSync(path.join(root, film))), snd = mix(F, total, wav), file = path.resolve(A.video); run(['-r', String(fps), '-f', 'h264', '-i', raw, ...(snd ? ['-ss', String(a / fps), '-i', wav, '-map', '0:v:0', '-map', '1:a:0', '-c:a', 'aac', '-b:a', '192k'] : []), '-c:v', 'copy', '-t', String((b - a) / fps), '-movflags', '+faststart', file]);
-    fs.unlinkSync(raw); if (snd) fs.unlinkSync(wav); for (const [b] of ws) await b.close(); console.log(`готово: ${file}, ${b - a} кадров за ${sec()} с, ${((b - a) / sec()).toFixed(1)} кадр/с, ${(fs.statSync(file).size / 1e6).toFixed(1)} МБ`);
+    fs.writeFileSync(raw, Buffer.concat(parts.map(f => fs.readFileSync(f))));
+    const file = path.resolve(A.video); run(['-r', String(fps), '-f', 'h264', '-i', raw, ...(snd ? ['-ss', String(a / fps), '-i', wav, '-map', '0:v:0', '-map', '1:a:0', '-c:a', 'aac', '-b:a', '192k'] : []), '-c:v', 'copy', '-t', String((b - a) / fps), '-movflags', '+faststart', file]);
+    for (const [b] of ws) await b.close(); console.log(`готово: ${file}, ${b - a} кадров за ${sec()} с, ${((b - a) / sec()).toFixed(1)} кадр/с, ${(fs.statSync(file).size / 1e6).toFixed(1)} МБ`);
   } else {
     const [b, p] = await open(), [total, starts] = await p.evaluate('[cine.total, cine.film.shots.map(s => [s._t0, s.dur])]');
     if (A.test) { // один и тот же кадр после перемотки обязан совпасть побитово
@@ -46,4 +47,5 @@ try {
     await b.close();
   }
 } catch (e) { code = 1; console.error('СБОЙ:', e.message.slice(0, 2500)); }
+for (const f of temp) fs.rmSync(f, { force: true });
 if (problems.length) { console.log(`проблем на странице: ${problems.length}`); code ||= 1; } server.close(); process.exit(code);
