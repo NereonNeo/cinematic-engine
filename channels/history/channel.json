@@ -1,0 +1,13 @@
+{
+ "name": "История (черновой пакет)",
+ "fonts": {
+  "serif": "assets/fonts/CormorantGaramond.ttf",
+  "sans": "assets/fonts/Oswald.ttf"
+ },
+ "text": {},
+ "look": {
+  "grade": {
+   "contrast": 0.5
+  }
+ }
+}

@@ -1,0 +1,99 @@
+// Объекты площадки: примитивы, манекены, толпа, GLB-модели, растительность, свет, вода, флаги, частицы, физика.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SK from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { val, patch, rep, rng, clamp, ease, noise2 } from './core.js';
+import { curveOf } from './camera.js';
+import { Troop } from './dummy.js';
+import { makeParticles } from './fx.js';
+import { bakePhysics } from './physics.js';
+
+// ---------- вайтбокс-материал с метровой сеткой и подключаемым шейдером ----------
+// свой шейдер: файл .glsl с функцией void surface(inout vec3 color, vec3 p, vec3 n, float t)
+export async function boxMat(o, text) {
+  const src = o.shader ? await text(o.shader) : '', grid = { gGrid: { value: o.grid === false ? 0 : 1 } };
+  const m = new THREE.MeshStandardMaterial({ color: o.color || '#a3a8ad', roughness: o.rough ?? .85, metalness: o.metal ?? 0, emissive: o.emissive || '#000', emissiveIntensity: o.glow ?? 1, vertexColors: !!o.vertexColors, side: o.double ? THREE.DoubleSide : THREE.FrontSide });
+  return patch(m, 'box' + src, s => {
+    s.vertexShader = rep(rep(s.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vLP, vLN;'), '#include <begin_vertex>', `#include <begin_vertex>
+      { mat4 gm = modelMatrix;
+      #ifdef USE_INSTANCING
+        gm = modelMatrix*instanceMatrix;
+      #endif
+      vLP = position*vec3(length(gm[0].xyz), length(gm[1].xyz), length(gm[2].xyz)); vLN = normal; }`);
+    s.fragmentShader = rep(rep(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vLP, vLN; uniform float gGrid;'), '#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + src);
+    s.fragmentShader = rep(s.fragmentShader, '#include <map_fragment>', `
+      if (gGrid > 0.0) { vec3 an = abs(vLN); vec2 q = an.y > an.x && an.y > an.z ? vLP.xz : an.x > an.z ? vLP.zy : vLP.xy, w = fwidth(q);
+        vec2 g = 1.0 - smoothstep(vec2(0.012), 0.012 + w*1.5, abs(fract(q + 0.5) - 0.5)); diffuseColor.rgb *= 1.0 - 0.38*max(g.x, g.y)*smoothstep(0.5, 0.08, max(w.x, w.y)); }
+      ${src ? 'surface(diffuseColor.rgb, vLP, normalize(vLN), uTime);' : ''}`);
+  }, grid);
+}
+
+// ---------- положение объекта в момент t ----------
+export function placeAt(d, t, ctx) {
+  if (d.attach) { const a = ctx.placeOf(d.attach.to, t), o = d.attach.offset || [0, 0, 0], c = Math.cos(a.yaw), s = Math.sin(a.yaw); return { p: [a.p[0] + o[0] * c + o[2] * s, a.p[1] + o[1], a.p[2] - o[0] * s + o[2] * c], yaw: a.yaw + (val(d.rot, t) || 0) * Math.PI / 180 }; }
+  let p, yaw; const r = val(d.rot, t), ry = (Array.isArray(r) ? r[1] : r || 0) * Math.PI / 180;
+  if (d.path) {
+    const q = d.path, c = curveOf(q.points, ctx), t0 = q.t0 || 0, t1 = q.t1 ?? t0 + c.getLength() / (q.speed || 1.35), k = ease(q.ease || 'linear', (t - t0) / (t1 - t0)), v = c.getPointAt(k), g = c.getTangentAt(clamp(k, .001, .999));
+    p = [v.x, 0, v.z]; const y = q.points[0][1]; p[1] = y + (d.abs ? 0 : ctx.heightAt(v.x, v.z)); yaw = Math.atan2(g.x, g.z) + ry;
+  } else { const v = val(d.pos, t) || [0, 0, 0]; p = [v[0], v[1] + (d.abs ? 0 : ctx.heightAt(v[0], v[2])), v[2]]; yaw = ry; }
+  return { p, yaw };
+}
+
+// ---------- геометрия ----------
+const tint = (g, hex) => { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.index ? g.toNonIndexed() : g; };
+const SHAPES = {
+  box: ([x, y, z]) => new THREE.BoxGeometry(x, y, z).translate(0, y / 2, 0), sphere: ([r]) => new THREE.SphereGeometry(r, 40, 24).translate(0, r, 0),
+  cylinder: ([r, h, r2]) => new THREE.CylinderGeometry(r2 ?? r, r, h, 32).translate(0, h / 2, 0), cone: ([r, h, n]) => new THREE.ConeGeometry(r, h, n || 32).translate(0, h / 2, 0), plane: ([x, z]) => new THREE.PlaneGeometry(x, z).rotateX(-Math.PI / 2),
+  ramp: ([x, y, z]) => { const s = new THREE.Shape([[0, 0], [z, 0], [z, y]].map(p => new THREE.Vector2(...p))); return new THREE.ExtrudeGeometry(s, { depth: x, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(x / 2, 0, -z / 2); },
+};
+const SCATTER = {
+  tree: r => mergeGeometries([tint(new THREE.CylinderGeometry(.12, .2, 1.8, 7).translate(0, .9, 0), '#5b4636'), tint(new THREE.ConeGeometry(1.35, 2.8, 9).translate(0, 2.8, 0), '#46603a'), tint(new THREE.ConeGeometry(.95, 2.3, 9).translate(0, 4.3, 0), '#56713f')]),
+  rock: r => { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = .7 + .6 * noise2(x * 1.7 + 9 + y, z * 1.7 + 5 - y, 3); p.setXYZ(i, x * k, y * k * .65, z * k); } g.computeVertexNormals(); return tint(g, '#77736c'); },
+  grass: r => { const b = []; for (let i = 0; i < 7; i++) { const a = i * 2.4, h = .25 + r() * .3; b.push(tint(new THREE.ConeGeometry(.018, h, 3).rotateX((r() - .5) * .7).translate(Math.cos(a) * .12, h / 2, Math.sin(a) * .12), i % 2 ? '#7c7a3d' : '#5f6a30')); } return mergeGeometries(b); },
+  house: r => mergeGeometries([tint(new THREE.BoxGeometry(5, 3, 7).translate(0, 1.5, 0), '#a39a8c'), tint(new THREE.ConeGeometry(5.1, 2.4, 4).rotateY(Math.PI / 4).scale(.85, 1, 1.1).translate(0, 4.2, 0), '#7b5747')]),
+};
+
+const cache = new Map(), loader = new GLTFLoader();
+const gltf = url => { if (!cache.has(url)) cache.set(url, loader.loadAsync(url).then(g => { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; [].concat(o.material).forEach(m => m.isMeshStandardMaterial && patch(m, 'glb')); } }); return g; })); return cache.get(url); };
+const shadow = m => { m.castShadow = m.receiveShadow = true; return m; };
+
+export async function buildEntity(d, ctx) {
+  const at = t => placeAt(d, t, ctx), mat = o => boxMat({ ...d, ...o }, ctx.text), T = d.type; let obj, step = null, own = false;
+  if (SHAPES[T]) obj = shadow(new THREE.Mesh(SHAPES[T](d.size || [1, 1, 1]), await mat()));
+  else if (T === 'dummy' || T === 'crowd') {
+    const c = d.color || '#8f979e', q = o => boxMat({ grid: false, ...o }, ctx.text), k = new Troop(d, { body: await q({ color: c }), skin: await q({ color: d.skin || '#c9b8a4' }), dark: await q({ color: d.dark || '#4b4f55' }), metal: await q({ color: '#b9bec4', metal: .7, rough: .35 }) });
+    obj = k.group; own = true; step = t => k.update(t, at, ctx.heightAt);
+  } else if (T === 'model') {
+    const g = await gltf(ctx.url(d.src)), o = SK.clone(g.scene); obj = new THREE.Group(); obj.add(o); for (const n of d.hide || []) o.traverse(x => { if (x.name === n) x.visible = false; });
+    if (d.height) { const b = new THREE.Box3().setFromObject(o), k = d.height / (b.max.y - b.min.y); o.scale.multiplyScalar(k); o.position.y -= b.min.y * k; }
+    if (g.animations.length && d.anim) {
+      const mx = new THREE.AnimationMixer(o), L = typeof d.anim === 'string' ? [{ t: 0, clip: d.anim }] : d.anim;
+      const A = L.map(e => { const c = THREE.AnimationClip.findByName(g.animations, e.clip); if (!c) throw new Error(`${d.id}: нет анимации ${e.clip}`); const a = mx.clipAction(c.clone()); a.play(); return [e, a, c.duration]; });
+      step = t => { let i = L.length - 1; while (i > 0 && t < L[i].t) i--; const k = i ? ease('inout', (t - L[i].t) / (L[i].fade ?? .3)) : 1; A.forEach(([e, a, D], j) => { const w = j === i ? k : j === i - 1 ? 1 - k : 0, x = Math.max(0, t - e.t) * (e.rate || 1); a.enabled = true; a.setEffectiveWeight(w); a.time = e.once ? Math.min(x, D - 1e-3) : x % D; }); mx.update(0); };
+    }
+  } else if (T === 'scatter') {
+    const r = rng(d.seed ?? 3), n = d.count || 200, m = new THREE.InstancedMesh(SCATTER[d.shape || 'tree'](r), await mat({ color: d.color || '#ffffff', vertexColors: true, grid: false }), n), [r0, r1] = d.area || [30, 200], c = d.center || [0, 0, 0], [s0, s1] = d.scale || [.8, 1.4], o = new THREE.Object3D();
+    for (let i = 0; i < n; i++) { let x, z, k = 0; do { const a = r() * 2 * Math.PI, q = Math.sqrt(r0 * r0 + r() * (r1 * r1 - r0 * r0)); x = c[0] + Math.cos(a) * q; z = c[2] + Math.sin(a) * q; } while (k++ < 20 && (d.avoid || []).some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)); o.position.set(x, ctx.heightAt(x, z) - .05, z); o.rotation.y = r() * 7; o.scale.setScalar(s0 + r() * (s1 - s0)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }
+    obj = shadow(m); m.frustumCulled = false; if (d.shape === 'grass') m.castShadow = false; own = true;
+  } else if (T === 'light') {
+    const L = d.spot ? new THREE.SpotLight(d.color || '#ffb070', 1, d.range || 0, (d.spot === true ? 35 : d.spot) * Math.PI / 180, .5) : new THREE.PointLight(d.color || '#ffb070', 1, d.range || 0); obj = new THREE.Group(); obj.add(L); if (d.spot) { L.target.position.set(...(d.aim || [0, -1, 1])); obj.add(L.target); }
+    step = t => { L.intensity = (val(d.intensity, t) ?? 40) * (d.flicker ? 1 - d.flicker * noise2(t * 9, 1, 4) : 1); };
+  } else if (T === 'flag') {
+    const [x, y] = d.size || [2, 1.2], m = await boxMat({ color: d.color || '#8d2f2a', double: true, grid: false, rough: .95 }, ctx.text), h = m.onBeforeCompile; m.customProgramCacheKey = () => 'cine|flag';
+    m.onBeforeCompile = s => { h(s); s.vertexShader = 'uniform float uTime;\n' + rep(s.vertexShader, 'vLN = normal; }', 'vLN = normal; }\n transformed.z += sin(position.x*3.2 - uTime*6.0 + position.y)*0.13*position.x; transformed.y += sin(position.x*2.1 - uTime*4.3)*0.05*position.x;'); };
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(x, y, 40, 16).translate(x / 2 + .04, 0, 0), m), pole = d.pole ?? 4; f.position.y = pole - y / 2 - .1; f.castShadow = f.receiveShadow = true; obj = new THREE.Group(); obj.add(f, shadow(new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, pole, 10).translate(0, pole / 2, 0), await mat({ color: '#5d4a38', grid: false }))));
+  } else if (T === 'water') {
+    const m = patch(new THREE.MeshStandardMaterial({ color: d.color || '#173038', roughness: .12, metalness: .1 }), 'water', s => {
+      s.vertexShader = rep(rep(s.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vWW;'), '#include <begin_vertex>', '#include <begin_vertex>\nvWW = (modelMatrix*vec4(position, 1.0)).xyz;'); s.fragmentShader = rep(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vWW;');
+      s.fragmentShader = rep(rep(s.fragmentShader, '#include <fog_pars_fragment>', '#include <fog_pars_fragment>\nfloat wH(vec2 p){ return aF(p*0.55 + uTime*vec2(0.35, 0.18), 4)*0.5 + aF(p*1.9 - uTime*vec2(0.2, 0.5), 3)*0.14; }'), '#include <normal_fragment_maps>', '{ vec2 p = vWW.xz; float e = 0.06, h0 = wH(p), k = smoothstep(400.0, 10.0, distance(cameraPosition, vWW)); normal = normalize(normal + mat3(viewMatrix)*vec3(h0 - wH(p + vec2(e, 0.0)), 0.0, h0 - wH(p + vec2(0.0, e)))/e*0.28*(0.15 + 0.85*k)); }'); });
+    const [x, z] = d.size || [200, 200]; obj = new THREE.Mesh(new THREE.PlaneGeometry(x, z).rotateX(-Math.PI / 2), m); obj.receiveShadow = true;
+  } else if (T === 'particles') { const p = makeParticles(d); obj = p.obj; own = true; step = t => p.update(t, at); }
+  else if (T === 'physics') { const p = await bakePhysics(d, at(0).p, m => mat(m)); obj = p.obj; own = true; step = t => p.update(t); }
+  else throw new Error(`объект ${d.id || '?'}: неизвестный тип "${T}"`);
+  return { id: d.id, d, obj, at, update(t) {
+    const w = d.show; obj.visible = !w || (t >= w[0] && t < (w[1] ?? 1e9)); if (!obj.visible) return;
+    if (!own) { const { p, yaw } = at(t), r = val(d.rot, t); obj.position.fromArray(p); obj.rotation.set(Array.isArray(r) ? r[0] * Math.PI / 180 : 0, yaw, Array.isArray(r) ? r[2] * Math.PI / 180 : 0, 'YXZ'); const s = val(d.scale, t) ?? 1; Array.isArray(s) ? obj.scale.fromArray(s) : obj.scale.setScalar(s); }
+    step?.(t);
+  } };
+}
