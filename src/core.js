@@ -54,12 +54,12 @@ export class FSPass {
   constructor(frag, uniforms = {}) {
     this.mat = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: 'in vec3 position; out vec2 vUv; void main(){ vUv = position.xy*0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: 'precision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DShadow;\nin vec2 vUv;\nlayout(location=0) out vec4 o;\n' + frag,
+      fragmentShader: 'precision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DShadow;\nprecision highp sampler3D;\nin vec2 vUv;\nlayout(location=0) out vec4 o;\n' + frag,
       uniforms, depthTest: false, depthWrite: false,
     });
     this.u = this.mat.uniforms; this.mesh = new THREE.Mesh(FS_GEO, this.mat); this.mesh.frustumCulled = false;
   }
-  render(r, target) { r.setRenderTarget(target); r.render(this.mesh, FS_CAM); }
+  render(r, target, layer = 0) { r.setRenderTarget(target, layer); r.render(this.mesh, FS_CAM); }
 }
 export const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), {
   type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, ...o });
@@ -71,9 +71,12 @@ export const U = {
   uFogP: { value: new THREE.Vector4() },   // плотность у земли, спад по высоте, опорная высота, равномерная
   uCloud: { value: new THREE.Vector4() },  // покрытие, плотность, размер (м), скорость (м/с)
   uCloudSh: { value: 0 }, uStars: { value: 0 },
+  uCloudV: { value: new THREE.Vector4() }, // объёмные: 0 - выключены, сдвиг покрытия, размер карты погоды (м), низ облаков (м)
+  uCloudW: { value: new THREE.Vector2() }, // насколько ветер уже унёс облака (м)
+  tWeather: { value: null }, uAir: { value: new THREE.Vector4(-1, 0, 0, 0) }, // ветер у земли: направление xz, сила, порывистость
 };
 export const ATMO = /* glsl */`
-uniform vec3 uSunDir, uSunCol, uZen, uHor, uHazeSun; uniform vec4 uFogP, uCloud; uniform float uTime, uCloudSh, uStars;
+uniform vec3 uSunDir, uSunCol, uZen, uHor, uHazeSun; uniform vec4 uFogP, uCloud; uniform float uTime, uCloudSh, uStars; uniform vec4 uCloudV; uniform vec2 uCloudW; uniform sampler2D tWeather;
 float aH(vec2 p){ vec3 q = fract(vec3(p.xyx)*0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y)*q.z); }
 float aN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f);
   return mix(mix(aH(i), aH(i + vec2(1,0)), f.x), mix(aH(i + vec2(0,1)), aH(i + vec2(1,1)), f.x), f.y); }
@@ -85,9 +88,13 @@ vec3 atmoSky(vec3 d){
   c = mix(atmoHaze(d), c, smoothstep(0.0, 0.32, pow(y, 0.8)));
   return c + uSunCol*(0.16*pow(sa, 6.0) + 0.7*pow(sa, 60.0));
 }
-float atmoCover(vec2 xz, int oct){ vec2 q = xz/uCloud.z + vec2(uTime*uCloud.w/uCloud.z, 0.0);
+float atmoCover(vec2 xz, int oct){ vec2 q = (xz - uCloudW)/uCloud.z;
   float n = aF(q, oct)*0.75 + aF(q*0.31 + 5.0, 3)*0.25; return smoothstep(1.0 - uCloud.x, 1.0 - uCloud.x + 0.28, n*1.25 - 0.1); }
+// покрытие объёмных облаков: одно и то же для самих облаков и их теней. wq - точка с учётом сдвига ветром
+float atmoCoverV(vec2 wq){ float c = clamp(textureLod(tWeather, wq/uCloudV.z, 0.0).r + uCloudV.y, 0.0, 1.0), m = textureLod(tWeather, wq/(uCloudV.z*2.7) + vec2(0.71, 0.23), 0.0).r + uCloudV.y;
+  return clamp(max(c, smoothstep(0.42, 0.80, m)*0.55*step(0.02, c + m - 0.45)), 0.0, 1.0)*uCloudV.x; }
 float atmoCloudShadow(vec3 wp){ if (uCloudSh < 0.01) return 0.0;
+  if (uCloudV.x > 0.0) return smoothstep(0.32, 0.52, atmoCoverV(wp.xz + uSunDir.xz*(uCloudV.w + 600.0 - wp.y)/max(uSunDir.y, 0.12) - uCloudW))*uCloudSh;
   return atmoCover(wp.xz + uSunDir.xz*(1500.0 - wp.y)/max(uSunDir.y, 0.12), 3)*uCloudSh; }
 float atmoFogOD(vec3 cam, vec3 v){ float b = uFogP.y, L = length(v), dy = v.y, k = abs(b*dy) > 1e-4 ? (1.0 - exp(-b*dy))/(b*dy) : 1.0;
   return uFogP.x*exp(-b*max(cam.y - uFogP.z, -20.0))*k*L + uFogP.w*L; }

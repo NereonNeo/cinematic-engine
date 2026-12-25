@@ -1,12 +1,15 @@
 // Движок: фильм (JSON) + пакет канала (JSON) -> кадр в момент t. Кадр не зависит от того, что рендерилось раньше.
 import * as THREE from 'three';
-import { U, installAtmosphere, merge, resolve, val, isAnim, clamp, smooth } from './core.js';
-import { World, Environment, LOOK } from './world.js';
+import { installAtmosphere, merge, resolve, val, isAnim, clamp, lerp, smooth } from './core.js';
+import { World, Environment, LOOK, applySky } from './world.js';
+import { Clouds, skyWindow, FULL_SKY } from './clouds.js';
+import { Meter } from './meter.js';
 import { Post } from './post.js';
 import { evalCamera, applyCamera } from './camera.js';
 import { buildEntity, placeAt } from './entities.js';
 
 installAtmosphere();
+const moves = o => isAnim(o) || (!!o && typeof o === 'object' && Object.values(o).some(moves)); // есть ли внутри анимация
 const STYLES = {
   title: { font: 'serif', size: 104, weight: 600, color: '#f6f1e6', spacing: 14, x: .5, y: .5, align: 'center', upper: true }, subtitle: { font: 'serif', size: 44, weight: 500, color: '#e6dfcf', spacing: 4, x: .5, y: .6, align: 'center' },
   lower: { font: 'sans', size: 46, weight: 500, color: '#ffffff', spacing: 1, x: .06, y: .84, align: 'left', bar: '#d8a24a' }, caption: { font: 'sans', size: 42, weight: 400, color: '#ffffff', spacing: 0, x: .5, y: .92, align: 'center', plate: 'rgba(0,0,0,.45)' },
@@ -19,7 +22,7 @@ export class Engine {
     this.gl = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
     this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; this.gl.toneMapping = THREE.NoToneMapping; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.autoClear = false;
     this.gl.debug.onShaderError = (gl, p, v, f) => { throw new Error('шейдер: ' + (gl.getShaderInfoLog(f) || gl.getShaderInfoLog(v) || gl.getProgramInfoLog(p))); };
-    this.post = new Post(this.gl); this.env = new Environment(this.gl); this.cam = new THREE.PerspectiveCamera(); this.camB = new THREE.PerspectiveCamera(); this.sets = new Map(); this.texts = new Map(); this.free = null;
+    this.post = new Post(this.gl); this.env = new Environment(this.gl); this.clouds = new Clouds(this.gl); this.meter = new Meter(this.gl); this.curves = new Map(); this.cam = new THREE.PerspectiveCamera(); this.camB = new THREE.PerspectiveCamera(); this.sets = new Map(); this.texts = new Map(); this.free = null;
   }
   async text(p) { if (!this.texts.has(p)) this.texts.set(p, fetch('./' + p, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('нет файла ' + p); return r.text(); })); return this.texts.get(p); }
   async load(film) {
@@ -48,19 +51,35 @@ export class Engine {
     const ctx = { heightAt: (x, z) => world.heightAt(x, z), text: p => this.text(p), url: p => './' + p, placeOf: (k, t) => { if (!by[k]) throw new Error(`${id}: нет объекта "${k}"`); return placeAt(by[k], t, ctx); } };
     const entities = await Promise.all(list.map(d => buildEntity(d, ctx))); entities.forEach(e => world.scene.add(e.obj)); return { id, def, world, ctx, entities };
   }
-  async rebuild(id) { const s = this.sets.get(id); this.sets.delete(id); if (s) (await s.catch(() => null))?.world.dispose(); this.retime(); }
+  async rebuild(id) { this.curves.clear(); const s = this.sets.get(id); this.sets.delete(id); if (s) (await s.catch(() => null))?.world.dispose(); this.retime(); }
+  forget() { this.curves.clear(); this.clouds.clear(); this.env.clear(); } // выбросить всё накопленное: следующий кадр считается с нуля
   shotAt(t) { const S = this.film.shots; for (let i = S.length - 1; i > 0; i--) if (t >= S[i]._t0) return i; return 0; }
   look(s) { return merge(merge(merge(LOOK, this.channel.look), this.film.sets[s.set].look), s.look); }
 
+  camAt(set, s, x, plan) { const F = !plan && this.free; return F ? { pos: F.pos, look: F.look, roll: 0, fov: F.fov, dof: [0, 10, 0] } : evalCamera(s.camera || {}, x, s._span, this.setTime(s, x), set.ctx, this.vh); }
+  stage(set, s, raw, x, plan) { // расставляет всё на момент x: вид, небо, объекты, камеру
+    const st = this.setTime(s, x), L = resolve(raw, x, s._span), sky = applySky(L, st), e = this.camAt(set, s, x, plan); applyCamera(this.cam, e, this.vw / this.vh); for (const n of set.entities) n.update(st);
+    const d = Math.hypot(...e.look.map((v, j) => v - e.pos[j])), f = Math.min(1, L.sun.shadowRadius * .75 / d); set.world.apply(L, sky, new THREE.Vector3(...e.pos.map((v, j) => v + (e.look[j] - v) * f)), this.env); return { L, e };
+  }
+  // автоэкспозиция: план заранее промеряется целиком, поэтому привыкание камеры не зависит от того, с какого кадра начали
+  async exposure(i, set, s, raw, tl, still) {
+    const a = raw.grade.auto; if (!(a > 0)) return 1; const key = JSON.stringify([s, set.def, this.channel.look]); let c = this.curves.get(i);
+    if (c?.key !== key) {
+      await still(); const n = clamp(Math.ceil(s._span / .3), 2, 48), dt = s._span / n, v = []; let m = 0;
+      for (let j = 0; j <= n; j++) { const g = this.stage(set, s, raw, j * dt, true).L.grade, want = clamp((Math.log2(g.key / g.exposure) - this.meter.read(set.world.scene, this.cam)) * a, -2, 2); m = j ? m + (want - m) * (1 - Math.exp(-dt / Math.max(.05, g.adapt))) : want; v.push(m); }
+      c = { key, dt, v }; this.curves.set(i, c);
+    }
+    const x = clamp(tl / c.dt, 0, c.v.length - 1), j = Math.min(c.v.length - 2, Math.floor(x)); return 2 ** lerp(c.v[j], c.v[j + 1], x - j);
+  }
   async drawShot(i, tl, alpha = 1, frame = 0) {
-    const s = this.film.shots[i], set = await this.getSet(s.set), { world, ctx } = set, N = this.o.sub || 1, h = .5 / this.film.fps, P = this.post, A = this.vw / this.vh;
-    const raw = this.look(s), custom = raw.shader ? await this.text(raw.shader) : null, camAt = x => (this.free ? { pos: this.free.pos, look: this.free.look, roll: 0, fov: this.free.fov, dof: [0, 10, 0] } : evalCamera(s.camera || {}, x, s._span, this.setTime(s, x), ctx, this.vh));
+    const s = this.film.shots[i], set = await this.getSet(s.set), { world, ctx } = set, N = this.o.sub || 1, h = .5 / this.film.fps, P = this.post;
+    const raw = this.look(s), custom = raw.shader ? await this.text(raw.shader) : null, vol = raw.clouds.volume === true, live = vol && (raw.clouds.live === true || ['sun', 'sky', 'clouds', 'fog', 'wind'].some(k => moves(raw[k])));
+    const win = !vol ? null : this.free ? FULL_SKY : skyWindow(Array.from({ length: 25 }, (_, k) => this.camAt(set, s, s._span * k / 24)), this.vw / this.vh);
+    const sky = async (id, x, step) => world.setSky(vol ? await this.clouds.prepare(i + id, resolve(raw, x, s._span), this.setTime(s, x), win, step, this.vh) : null), still = () => sky('s', s._span / 2, this.o.draft ? 2.2 : 1);
+    const gain = await this.exposure(i, set, s, raw, tl, still); if (live) await sky('l', tl, 2.2); else await still();
     if (N > 1) P.begin(); let e, L;
     for (let k = 0; k < N; k++) {
-      const x = tl + (N > 1 ? (k + .5) / N * h : 0), st = this.setTime(s, x); U.uTime.value = st; L = resolve(raw, x, s._span); e = camAt(x);
-      const x2 = x + h / N, b = camAt(x2 > s._span ? x - h / N : x2); applyCamera(this.camB, b, A); applyCamera(this.cam, e, A);
-      for (const n of set.entities) n.update(st);
-      const d = Math.hypot(...e.look.map((v, j) => v - e.pos[j])), f = Math.min(1, L.sun.shadowRadius * .75 / d); world.apply(L, new THREE.Vector3(...e.pos.map((v, j) => v + (e.look[j] - v) * f)), this.env);
+      const x = tl + (N > 1 ? (k + .5) / N * h : 0), x2 = x + h / N; applyCamera(this.camB, this.camAt(set, s, x2 > s._span ? x - h / N : x2), this.vw / this.vh); ({ L, e } = this.stage(set, s, raw, x)); L.grade.exposure *= gain;
       P.render(world.scene, this.cam, { L, sun: world.sun, prevVP: this.camB.projectionMatrix.clone().multiply(this.camB.matrixWorldInverse), dof: e.dof, obj: e.obj, frame, custom }, N > 1 ? P.sub : null); if (N > 1) P.add(1 / N);
     }
     if (N > 1) P.end(); const g = this.g; g.globalAlpha = alpha; g.drawImage(this.gl.domElement, 0, (this.H - this.vh) / 2); g.globalAlpha = 1; this.lastCam = this.cam; this.lastSet = set; this.lastEval = e;

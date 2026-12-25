@@ -36,7 +36,7 @@ try {
   } else {
     const [b, p] = await open(), [total, starts] = await p.evaluate('[cine.total, cine.film.shots.map(s => [s._t0, s.dur])]');
     if (A.test) { // один и тот же кадр после перемотки обязан совпасть побитово
-      const T = starts.map(([s, d]) => s + d * .6), h1 = [], h2 = []; const H = t => p.evaluate(async t => { await cine.renderAt(t); return cine.hash(); }, t); for (const t of T) h1.push(await H(t)); for (const t of [...T].reverse()) h2.unshift(await H(t));
+      const T = starts.map(([s, d]) => s + d * .6), h1 = [], h2 = []; const H = t => p.evaluate(async t => { await cine.renderAt(t); return cine.hash(); }, t); for (const t of T) h1.push(await H(t)); for (const t of [...T].reverse()) { await p.evaluate('cine.forget()'); h2.unshift(await H(t)); } // второй проход считает небо и экспозицию заново
       T.forEach((t, i) => { const ok = h1[i] === h2[i]; if (!ok) code = 1; console.log(`план ${i + 1} (${t.toFixed(2)} с): ${ok ? 'совпал' : 'НЕ СОВПАЛ'}`); });
       const fps = await p.evaluate(async () => { const n = 48, r = []; for (const s of cine.film.shots) { const a = performance.now(); for (let i = 0; i < n; i++) await cine.renderAt(s._t0 + s.dur * i / n); cine.g.getImageData(0, 0, 1, 1); r.push(n / (performance.now() - a) * 1e3); } return r; }); console.log('кадр/с по планам: ' + fps.map(x => x.toFixed(0)).join(', '));
     } else {

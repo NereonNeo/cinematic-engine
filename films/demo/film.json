@@ -27,7 +27,11 @@
      "az": 118
     },
     "clouds": {
-     "cover": 0.5
+     "volume": true,
+     "cover": 0.45
+    },
+    "wind": {
+     "speed": 7
     }
    },
    "entities": [
@@ -208,6 +212,7 @@
      "az": 58
     },
     "clouds": {
+     "volume": true,
      "cover": 0.62
     }
    },
@@ -528,7 +533,12 @@
      "t0": 1,
      "t1": 4.4
     }
-   ]
+   ],
+   "look": {
+    "grade": {
+     "auto": 0.6
+    }
+   }
   },
   {
    "name": "Столкновение",

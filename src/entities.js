@@ -3,18 +3,35 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SK from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { val, patch, rep, rng, clamp, ease, noise2 } from './core.js';
+import { U, val, patch, rep, rng, clamp, ease, noise2 } from './core.js';
 import { curveOf } from './camera.js';
 import { Troop } from './dummy.js';
 import { makeParticles } from './fx.js';
 import { bakePhysics } from './physics.js';
 
+// ---------- ветер в растениях: порывы идут по местности волной, верхушка гнётся сильнее основания ----------
+const SWAY = { tree: [.0045, .05], grass: [1.1, .16] }; // [гибкость, дрожь]
+const WIND = /* glsl */`
+uniform float uTime; uniform vec4 uAir; uniform vec2 gSway;
+vec3 windBend(vec3 root, float h){
+  float al = dot(root.xz, uAir.xy), ac = dot(root.xz, vec2(-uAir.y, uAir.x)), id = 6.2831853*fract(dot(root.xz, vec2(0.7547, 0.5698)));
+  float wave = 0.5 + 0.5*sin(al*0.055 - uTime*0.85 + 0.7*sin(ac*0.021 + al*0.011)), gust = mix(1.0, 0.25 + 1.5*wave*wave, uAir.w);
+  float slow = sin(uTime*1.1 + id) + 0.5*sin(uTime*1.9 + id*1.7), fast = sin(uTime*6.3 + id*2.3) + 0.5*sin(uTime*9.7 + id*3.1);
+  float d = clamp(uAir.z*gSway.x*h*h*gust*(0.65 + 0.22*slow + gSway.y*fast), -0.7*h, 0.7*h); return vec3(uAir.x*d, -0.5*d*d/max(h, 0.05), uAir.y*d);
+}`;
+const swayShader = s => { s.vertexShader = rep(rep(s.vertexShader, '#include <common>', '#include <common>' + WIND), '#include <begin_vertex>', `#include <begin_vertex>
+      { mat4 wm = instanceMatrix; float s2 = dot(wm[0].xyz, wm[0].xyz); transformed += transpose(mat3(wm))*windBend(wm[3].xyz, max(position.y, 0.0)*sqrt(s2))/s2; }`); };
+function swayDepth(gSway) { // тень качается вместе с растением
+  const m = new THREE.MeshDepthMaterial(); m.onBeforeCompile = s => { Object.assign(s.uniforms, { uTime: U.uTime, uAir: U.uAir, gSway }); swayShader(s); }; m.customProgramCacheKey = () => 'cine|sway'; return m;
+}
+
 // ---------- вайтбокс-материал с метровой сеткой и подключаемым шейдером ----------
 // свой шейдер: файл .glsl с функцией void surface(inout vec3 color, vec3 p, vec3 n, float t)
 export async function boxMat(o, text) {
-  const src = o.shader ? await text(o.shader) : '', grid = { gGrid: { value: o.grid === false ? 0 : 1 } };
+  const src = o.shader ? await text(o.shader) : '', grid = { gGrid: { value: o.grid === false ? 0 : 1 }, ...(o.gSway && { gSway: o.gSway }) };
   const m = new THREE.MeshStandardMaterial({ color: o.color || '#a3a8ad', roughness: o.rough ?? .85, metalness: o.metal ?? 0, emissive: o.emissive || '#000', emissiveIntensity: o.glow ?? 1, vertexColors: !!o.vertexColors, side: o.double ? THREE.DoubleSide : THREE.FrontSide });
-  return patch(m, 'box' + src, s => {
+  return patch(m, 'box' + (o.gSway ? '|sway|' : '') + src, s => {
+    if (o.gSway) swayShader(s);
     s.vertexShader = rep(rep(s.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vLP, vLN;'), '#include <begin_vertex>', `#include <begin_vertex>
       { mat4 gm = modelMatrix;
       #ifdef USE_INSTANCING
@@ -73,16 +90,19 @@ export async function buildEntity(d, ctx) {
       step = t => { let i = L.length - 1; while (i > 0 && t < L[i].t) i--; const k = i ? ease('inout', (t - L[i].t) / (L[i].fade ?? .3)) : 1; A.forEach(([e, a, D], j) => { const w = j === i ? k : j === i - 1 ? 1 - k : 0, x = Math.max(0, t - e.t) * (e.rate || 1); a.enabled = true; a.setEffectiveWeight(w); a.time = e.once ? Math.min(x, D - 1e-3) : x % D; }); mx.update(0); };
     }
   } else if (T === 'scatter') {
-    const r = rng(d.seed ?? 3), n = d.count || 200, m = new THREE.InstancedMesh(SCATTER[d.shape || 'tree'](r), await mat({ color: d.color || '#ffffff', vertexColors: true, grid: false }), n), [r0, r1] = d.area || [30, 200], c = d.center || [0, 0, 0], [s0, s1] = d.scale || [.8, 1.4], o = new THREE.Object3D();
+    const r = rng(d.seed ?? 3), n = d.count || 200, sw = SWAY[d.shape || 'tree'], k = d.sway ?? 1, gSway = sw && k > 0 ? { value: new THREE.Vector2(sw[0] * k, sw[1]) } : null, m = new THREE.InstancedMesh(SCATTER[d.shape || 'tree'](r), await mat({ color: d.color || '#ffffff', vertexColors: true, grid: false, gSway }), n), [r0, r1] = d.area || [30, 200], c = d.center || [0, 0, 0], [s0, s1] = d.scale || [.8, 1.4], o = new THREE.Object3D();
     for (let i = 0; i < n; i++) { let x, z, k = 0; do { const a = r() * 2 * Math.PI, q = Math.sqrt(r0 * r0 + r() * (r1 * r1 - r0 * r0)); x = c[0] + Math.cos(a) * q; z = c[2] + Math.sin(a) * q; } while (k++ < 20 && (d.avoid || []).some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)); o.position.set(x, ctx.heightAt(x, z) - .05, z); o.rotation.y = r() * 7; o.scale.setScalar(s0 + r() * (s1 - s0)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }
-    obj = shadow(m); m.frustumCulled = false; if (d.shape === 'grass') m.castShadow = false; own = true;
+    obj = shadow(m); m.frustumCulled = false; if (gSway) m.customDepthMaterial = swayDepth(gSway); if (d.shape === 'grass') m.castShadow = false; own = true;
   } else if (T === 'light') {
     const L = d.spot ? new THREE.SpotLight(d.color || '#ffb070', 1, d.range || 0, (d.spot === true ? 35 : d.spot) * Math.PI / 180, .5) : new THREE.PointLight(d.color || '#ffb070', 1, d.range || 0); obj = new THREE.Group(); obj.add(L); if (d.spot) { L.target.position.set(...(d.aim || [0, -1, 1])); obj.add(L.target); }
     step = t => { L.intensity = (val(d.intensity, t) ?? 40) * (d.flicker ? 1 - d.flicker * noise2(t * 9, 1, 4) : 1); };
   } else if (T === 'flag') {
     const [x, y] = d.size || [2, 1.2], m = await boxMat({ color: d.color || '#8d2f2a', double: true, grid: false, rough: .95 }, ctx.text), h = m.onBeforeCompile; m.customProgramCacheKey = () => 'cine|flag';
-    m.onBeforeCompile = s => { h(s); s.vertexShader = 'uniform float uTime;\n' + rep(s.vertexShader, 'vLN = normal; }', 'vLN = normal; }\n transformed.z += sin(position.x*3.2 - uTime*6.0 + position.y)*0.13*position.x; transformed.y += sin(position.x*2.1 - uTime*4.3)*0.05*position.x;'); };
+    m.onBeforeCompile = s => { h(s); s.vertexShader = 'uniform float uTime; uniform vec4 uAir;\n' + rep(s.vertexShader, 'vLN = normal; }', `vLN = normal; }
+      { float lift = smoothstep(0.02, 0.35, uAir.z), wav = lift*(0.5 + 1.25*min(uAir.z, 1.2)); transformed.x *= mix(0.35, 1.0, lift); transformed.y -= (1.0 - lift)*0.9*position.x; // в штиль полотно повисает
+      transformed.z += sin(position.x*3.2 - uTime*6.0 + position.y)*0.13*position.x*wav; transformed.y += sin(position.x*2.1 - uTime*4.3)*0.05*position.x*wav; }`); };
     const f = new THREE.Mesh(new THREE.PlaneGeometry(x, y, 40, 16).translate(x / 2 + .04, 0, 0), m), pole = d.pole ?? 4; f.position.y = pole - y / 2 - .1; f.castShadow = f.receiveShadow = true; obj = new THREE.Group(); obj.add(f, shadow(new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, pole, 10).translate(0, pole / 2, 0), await mat({ color: '#5d4a38', grid: false }))));
+    step = t => { const a = U.uAir.value; f.rotation.y = Math.atan2(-a.y, a.x) - at(t).yaw; }; // летит по ветру, куда бы ни шёл знаменосец
   } else if (T === 'water') {
     const m = patch(new THREE.MeshStandardMaterial({ color: d.color || '#173038', roughness: .12, metalness: .1 }), 'water', s => {
       s.vertexShader = rep(rep(s.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vWW;'), '#include <begin_vertex>', '#include <begin_vertex>\nvWW = (modelMatrix*vec4(position, 1.0)).xyz;'); s.fragmentShader = rep(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vWW;');
