@@ -1247,7 +1247,7 @@
    },
    "camera": {
     "type": "orbit",
-    "target": [0, 4.3, 0],
+    "target": [0, 4.9, 0],
     "angle": {
      "from": 12,
      "to": 52
@@ -1256,8 +1256,8 @@
      "from": 19,
      "to": 16
     },
-    "height": -3.2,
-    "lens": 26,
+    "height": -3.9,
+    "lens": 21,
     "fstop": 5.6,
     "shake": [
      {
