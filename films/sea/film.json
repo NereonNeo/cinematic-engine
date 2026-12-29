@@ -1,0 +1,400 @@
+{
+ "title": "Море: волны, качка, камера на корабле",
+ "channel": "studio",
+ "fps": 24,
+ "size": [1920, 1080],
+ "aspect": 2.39,
+ "fadeOut": 1,
+ "sets": {
+  "sea": {
+   "ground": {"type": "none"},
+   "look": {
+    "sun": {"el": 13, "az": 205, "shadowRadius": 36, "shadowSize": 4096, "intensity": 5},
+    "sky": {"env": 0.85, "zenith": [0.055, 0.13, 0.34], "horizon": [0.52, 0.46, 0.46]},
+    "clouds": {"volume": true, "cover": 0.5, "speed": 14, "shadows": 0.25, "light": 1.4, "base": 1000, "detail": 0.45},
+    "fog": {"density": 0.0003, "uniform": 2e-05, "sun": 0.6},
+    "beams": {"dust": 0.0006, "strength": 1, "height": 60, "distance": 300},
+    "wind": {"speed": 11, "dir": 40, "gust": 0.5},
+    "grade": {"exposure": 1.55, "contrast": 0.7}
+   },
+   "entities": [
+    {"id": "sea", "type": "water", "size": [24000, 24000], "shore": false, "swell": {"height": 3.6, "period": 8.2, "dir": 40, "seed": 4}, "reach": 35},
+    {
+     "id": "ship",
+     "type": "box",
+     "size": [7, 3.4, 20],
+     "color": "#7a5a3c",
+     "grid": false,
+     "float": {"size": [7.4, 27], "wake": 1},
+     "path": {"points": [[0, -1.5, -260], [0, -1.5, 0], [60, -1.5, 260], [190, -1.5, 480]], "t0": -40, "speed": 5.5}
+    },
+    {
+     "id": "bow",
+     "type": "cone",
+     "size": [3.5, 9, 4],
+     "attach": {"to": "ship", "offset": [0, 0.2, 9.8]},
+     "color": "#7a5a3c",
+     "grid": false,
+     "rot": [90, 0, 0],
+     "scale": [1, 1, 0.49]
+    },
+    {"id": "stern", "type": "box", "size": [6.6, 2.6, 5.2], "attach": {"to": "ship", "offset": [0, 3.4, -7.4]}, "color": "#7a5a3c", "grid": false},
+    {"id": "deck", "type": "box", "size": [6.4, 0.12, 14.4], "attach": {"to": "ship", "offset": [0, 3.4, 2.6]}, "color": "#8f7350", "grid": false},
+    {"id": "railL", "type": "box", "size": [0.18, 0.9, 14.6], "attach": {"to": "ship", "offset": [3.35, 3.4, 2.6]}, "color": "#7a5a3c", "grid": false},
+    {"id": "railR", "type": "box", "size": [0.18, 0.9, 14.6], "attach": {"to": "ship", "offset": [-3.35, 3.4, 2.6]}, "color": "#7a5a3c", "grid": false},
+    {"id": "mast1", "type": "cylinder", "size": [0.26, 17, 0.16], "attach": {"to": "ship", "offset": [0, 3.4, 4.5]}, "color": "#5d4a38", "grid": false},
+    {"id": "mast2", "type": "cylinder", "size": [0.24, 14, 0.14], "attach": {"to": "ship", "offset": [0, 3.4, -3.6]}, "color": "#5d4a38", "grid": false},
+    {"id": "sprit", "type": "cylinder", "size": [0.16, 8, 0.08], "attach": {"to": "ship", "offset": [0, 3.0, 12.5]}, "color": "#5d4a38", "grid": false, "rot": [62, 0, 0]},
+    {"id": "s1", "type": "box", "size": [9.4, 5.6, 0.12], "attach": {"to": "ship", "offset": [0, 6.4, 5.0]}, "color": "#d9d0bb", "grid": false, "rot": [-5, 0, 0]},
+    {"id": "s2", "type": "box", "size": [7.4, 4.2, 0.12], "attach": {"to": "ship", "offset": [0, 12.6, 4.8]}, "color": "#d9d0bb", "grid": false, "rot": [-5, 0, 0]},
+    {"id": "s3", "type": "box", "size": [7.8, 5, 0.12], "attach": {"to": "ship", "offset": [0, 6.4, -3.1]}, "color": "#d9d0bb", "grid": false, "rot": [-5, 0, 0]},
+    {"id": "flag", "type": "flag", "color": "#a5312b", "pole": 3, "size": [2.6, 1.5], "attach": {"to": "ship", "offset": [0, 6, -9.6]}},
+    {"id": "helm", "type": "dummy", "color": "#6d3b36", "anim": "block", "attach": {"to": "ship", "offset": [0, 6, -6.6]}},
+    {
+     "id": "crew",
+     "type": "crowd",
+     "rows": 3,
+     "cols": 2,
+     "spacing": [3.6, 3],
+     "jitter": 0.25,
+     "color": "#54688c",
+     "seed": 3,
+     "anim": "idle",
+     "attach": {"to": "ship", "offset": [0, 3.52, 8]}
+    },
+    {"id": "lookout", "type": "dummy", "color": "#7c6a3a", "anim": "point", "attach": {"to": "ship", "offset": [1.4, 3.52, 9.6]}},
+    {"id": "lamp", "type": "light", "color": "#ff9a45", "intensity": 160, "range": 40, "flicker": 0.25, "shadow": true, "attach": {"to": "ship", "offset": [1.6, 8.6, -9]}},
+    {
+     "id": "lampBall",
+     "type": "sphere",
+     "size": [0.16],
+     "attach": {"to": "ship", "offset": [1.6, 8.3, -9]},
+     "color": "#000000",
+     "emissive": "#ff9a3c",
+     "glow": 14,
+     "grid": false,
+     "shadow": false
+    },
+    {
+     "id": "smoke",
+     "type": "particles",
+     "preset": "smoke",
+     "count": 420,
+     "life": 9,
+     "size": [0.5, 5.5],
+     "speed": 1.6,
+     "alpha": 0.3,
+     "color": "#4b4743",
+     "color2": "#8d8780",
+     "wind": [1.2, 0.1, 0.6],
+     "inherit": 0.4,
+     "attach": {"to": "ship", "offset": [-1.2, 6.2, -6.4]}
+    },
+    {
+     "id": "spray",
+     "type": "particles",
+     "preset": "blast",
+     "mode": 0,
+     "count": 900,
+     "life": 1.3,
+     "size": [0.07, 0.16],
+     "speed": 5,
+     "spread": 0.8,
+     "alpha": 0.5,
+     "gravity": 7,
+     "inherit": 0.9,
+     "color": "#eef4f6",
+     "color2": "#dfe8ec",
+     "area": [5, 0.3, 2],
+     "attach": {"to": "ship", "offset": [0, 1.4, 13]}
+    },
+    {
+     "id": "bird0",
+     "type": "box",
+     "size": [0.24, 0.2, 1.1],
+     "color": "#d8dadc",
+     "grid": false,
+     "abs": true,
+     "path": {"points": [[-60, 14, -60], [-20, 9, -10], [14, 15, 40], [70, 26, 60], [120, 20, 20]], "t0": -2, "speed": 13, "tilt": 1, "bank": 1}
+    },
+    {"id": "wing0", "type": "box", "size": [2.4, 0.05, 0.42], "color": "#c4c8cc", "grid": false, "attach": {"to": "bird0", "offset": [0, 0.12, 0.1]}},
+    {
+     "id": "bird1",
+     "type": "box",
+     "size": [0.24, 0.2, 1.1],
+     "color": "#d8dadc",
+     "grid": false,
+     "abs": true,
+     "path": {"points": [[-70, 18, -40], [-24, 12, 4], [10, 20, 58], [60, 30, 90], [130, 24, 70]], "t0": -2, "speed": 13, "tilt": 1, "bank": 1}
+    },
+    {"id": "wing1", "type": "box", "size": [2.4, 0.05, 0.42], "color": "#c4c8cc", "grid": false, "attach": {"to": "bird1", "offset": [0, 0.12, 0.1]}},
+    {
+     "id": "bird2",
+     "type": "box",
+     "size": [0.24, 0.2, 1.1],
+     "color": "#d8dadc",
+     "grid": false,
+     "abs": true,
+     "path": {"points": [[-80, 16, -70], [-34, 13, -22], [2, 10, 26], [50, 18, 70], [110, 28, 90]], "t0": -2, "speed": 13, "tilt": 1, "bank": 1}
+    },
+    {"id": "wing2", "type": "box", "size": [2.4, 0.05, 0.42], "color": "#c4c8cc", "grid": false, "attach": {"to": "bird2", "offset": [0, 0.12, 0.1]}},
+    {"id": "buoy", "type": "sphere", "size": [0.8], "color": "#b5402f", "grid": false, "float": {"size": [1.6, 1.6]}, "pos": [-22, -0.8, 34]}
+   ]
+  },
+  "storm": {
+   "ground": {"type": "none"},
+   "look": {
+    "sun": {"el": 24, "az": 70, "intensity": 1.6, "color": [0.5, 0.62, 0.78], "shadowRadius": 40, "shadowSize": 4096},
+    "sky": {"env": 0.85, "zenith": [0.035, 0.05, 0.068], "horizon": [0.1, 0.126, 0.15]},
+    "clouds": {"volume": true, "cover": 0.88, "speed": 26, "shadows": 0, "light": 0.55, "base": 700, "detail": 0.55},
+    "fog": {"density": 0.003, "falloff": 0.02, "uniform": 0.0004, "color": [0.1, 0.126, 0.15]},
+    "beams": {"dust": 0.003, "strength": 0.5, "height": 60, "distance": 160},
+    "wind": {"speed": 20, "dir": 28, "gust": 0.6},
+    "grade": {"exposure": 2.0, "contrast": 0.68, "saturation": 0.95}
+   },
+   "entities": [
+    {"id": "sea", "type": "water", "size": [24000, 24000], "shore": false, "swell": {"height": 8.5, "period": 11, "dir": 28, "seed": 7, "chop": 1.1}, "reach": 35},
+    {
+     "id": "ship",
+     "type": "box",
+     "size": [7, 3.4, 20],
+     "color": "#7a5a3c",
+     "grid": false,
+     "float": {"size": [7.4, 27], "wake": 1},
+     "path": {"points": [[0, -1.5, -200], [0, -1.5, 400]], "t0": -40, "t1": 110}
+    },
+    {
+     "id": "bow",
+     "type": "cone",
+     "size": [3.5, 9, 4],
+     "attach": {"to": "ship", "offset": [0, 0.2, 9.8]},
+     "color": "#7a5a3c",
+     "grid": false,
+     "rot": [90, 0, 0],
+     "scale": [1, 1, 0.49]
+    },
+    {"id": "stern", "type": "box", "size": [6.6, 2.6, 5.2], "attach": {"to": "ship", "offset": [0, 3.4, -7.4]}, "color": "#7a5a3c", "grid": false},
+    {"id": "deck", "type": "box", "size": [6.4, 0.12, 14.4], "attach": {"to": "ship", "offset": [0, 3.4, 2.6]}, "color": "#8f7350", "grid": false},
+    {"id": "railL", "type": "box", "size": [0.18, 0.9, 14.6], "attach": {"to": "ship", "offset": [3.35, 3.4, 2.6]}, "color": "#7a5a3c", "grid": false},
+    {"id": "railR", "type": "box", "size": [0.18, 0.9, 14.6], "attach": {"to": "ship", "offset": [-3.35, 3.4, 2.6]}, "color": "#7a5a3c", "grid": false},
+    {"id": "mast1", "type": "cylinder", "size": [0.26, 17, 0.16], "attach": {"to": "ship", "offset": [0, 3.4, 4.5]}, "color": "#5d4a38", "grid": false},
+    {"id": "mast2", "type": "cylinder", "size": [0.24, 14, 0.14], "attach": {"to": "ship", "offset": [0, 3.4, -3.6]}, "color": "#5d4a38", "grid": false},
+    {"id": "sprit", "type": "cylinder", "size": [0.16, 8, 0.08], "attach": {"to": "ship", "offset": [0, 3.0, 12.5]}, "color": "#5d4a38", "grid": false, "rot": [62, 0, 0]},
+    {"id": "s1", "type": "box", "size": [9.4, 5.6, 0.12], "attach": {"to": "ship", "offset": [0, 6.4, 5.0]}, "color": "#d9d0bb", "grid": false, "rot": [-5, 0, 0]},
+    {"id": "s2", "type": "box", "size": [7.4, 4.2, 0.12], "attach": {"to": "ship", "offset": [0, 12.6, 4.8]}, "color": "#d9d0bb", "grid": false, "rot": [-5, 0, 0]},
+    {"id": "s3", "type": "box", "size": [7.8, 5, 0.12], "attach": {"to": "ship", "offset": [0, 6.4, -3.1]}, "color": "#d9d0bb", "grid": false, "rot": [-5, 0, 0]},
+    {"id": "flag", "type": "flag", "color": "#a5312b", "pole": 3, "size": [2.6, 1.5], "attach": {"to": "ship", "offset": [0, 6, -9.6]}},
+    {"id": "helm", "type": "dummy", "color": "#6d3b36", "anim": "block", "attach": {"to": "ship", "offset": [0, 6, -6.6]}},
+    {
+     "id": "crew",
+     "type": "crowd",
+     "rows": 3,
+     "cols": 2,
+     "spacing": [3.6, 3],
+     "jitter": 0.25,
+     "color": "#54688c",
+     "seed": 3,
+     "anim": "idle",
+     "attach": {"to": "ship", "offset": [0, 3.52, 8]}
+    },
+    {"id": "lookout", "type": "dummy", "color": "#7c6a3a", "anim": "point", "attach": {"to": "ship", "offset": [1.4, 3.52, 9.6]}},
+    {"id": "lamp", "type": "light", "color": "#ff9a45", "intensity": 160, "range": 40, "flicker": 0.25, "shadow": true, "attach": {"to": "ship", "offset": [1.6, 8.6, -9]}},
+    {
+     "id": "lampBall",
+     "type": "sphere",
+     "size": [0.16],
+     "attach": {"to": "ship", "offset": [1.6, 8.3, -9]},
+     "color": "#000000",
+     "emissive": "#ff9a3c",
+     "glow": 14,
+     "grid": false,
+     "shadow": false
+    },
+    {
+     "id": "smoke",
+     "type": "particles",
+     "preset": "smoke",
+     "count": 420,
+     "life": 9,
+     "size": [0.5, 5.5],
+     "speed": 1.6,
+     "alpha": 0.3,
+     "color": "#4b4743",
+     "color2": "#8d8780",
+     "wind": [1.2, 0.1, 0.6],
+     "inherit": 0.4,
+     "attach": {"to": "ship", "offset": [-1.2, 6.2, -6.4]}
+    },
+    {
+     "id": "spray",
+     "type": "particles",
+     "preset": "blast",
+     "mode": 0,
+     "count": 900,
+     "life": 1.3,
+     "size": [0.07, 0.16],
+     "speed": 5,
+     "spread": 0.8,
+     "alpha": 0.5,
+     "gravity": 7,
+     "inherit": 0.9,
+     "color": "#eef4f6",
+     "color2": "#dfe8ec",
+     "area": [5, 0.3, 2],
+     "attach": {"to": "ship", "offset": [0, 1.4, 13]}
+    },
+    {"id": "rain", "type": "particles", "preset": "rain", "count": 8000, "wind": [5, 0, 9], "fall": 14, "alpha": 0.3, "stretch": 38},
+    {
+     "id": "drift",
+     "type": "particles",
+     "preset": "fog",
+     "count": 120,
+     "life": 5,
+     "size": [3, 9],
+     "speed": 0.8,
+     "wind": [5, 0.3, 10],
+     "area": [120, 3, 120],
+     "pos": [0, 2, 0],
+     "alpha": 0.07,
+     "color": "#aebbc4",
+     "color2": "#93a2ac"
+    }
+   ]
+  },
+  "cove": {
+   "ground": {"seed": 35, "amp": 14, "scale": 120, "flat": 30, "mountains": 260, "lakes": [[0, 0, 110, 8]], "color": [0.12, 0.12, 0.07]},
+   "look": {
+    "sun": {"el": 30, "az": 330, "intensity": 0.5, "color": [0.5, 0.64, 1], "shadowRadius": 36},
+    "sky": {"zenith": [0.004, 0.007, 0.017], "horizon": [0.022, 0.031, 0.053], "env": 0.8, "stars": 1},
+    "clouds": {"cover": 0.2, "density": 0.6, "shadows": 0},
+    "fog": {"density": 0.0025, "falloff": 0.05, "color": [0.022, 0.031, 0.053]},
+    "beams": {"dust": 0.004, "strength": 0.5},
+    "wind": {"speed": 4, "dir": 60},
+    "lens": {"bloom": 0.09, "halation": 0.13, "streak": 0.08},
+    "grade": {"exposure": 2.2, "contrast": 0.62}
+   },
+   "entities": [
+    {
+     "id": "lake",
+     "type": "water",
+     "size": [420, 420],
+     "pos": [0, -0.6, 0],
+     "abs": true,
+     "swell": {"height": 0.22, "period": 2.6, "dir": 60, "foam": 0},
+     "reach": 25,
+     "color": "#070d12"
+    },
+    {
+     "id": "boat",
+     "type": "box",
+     "size": [1.7, 0.6, 5],
+     "color": "#6a4b32",
+     "grid": false,
+     "float": {"size": [1.7, 5], "wake": 0.7, "roll": 1.3},
+     "path": {"points": [[-26, -0.2, -30], [-6, -0.2, -6], [10, -0.2, 16], [44, -0.2, 34]], "t0": 0, "speed": 1.6}
+    },
+    {"id": "rower", "type": "dummy", "color": "#5a6a7c", "anim": "sit", "attach": {"to": "boat", "offset": [0, 0.35, -0.8]}},
+    {"id": "pole", "type": "cylinder", "size": [0.05, 2], "color": "#3a2a20", "grid": false, "attach": {"to": "boat", "offset": [0, 0.4, 2]}},
+    {
+     "id": "lan",
+     "type": "sphere",
+     "size": [0.13],
+     "color": "#000000",
+     "emissive": "#ff9a3c",
+     "glow": 20,
+     "grid": false,
+     "shadow": false,
+     "attach": {"to": "boat", "offset": [0, 2.3, 2]}
+    },
+    {"id": "lanL", "type": "light", "color": "#ff9440", "intensity": 42, "range": 26, "flicker": 0.25, "shadow": true, "attach": {"to": "boat", "offset": [0, 2.45, 2]}},
+    {
+     "id": "mist",
+     "type": "particles",
+     "preset": "fog",
+     "count": 240,
+     "pos": [0, 0.1, 0],
+     "area": [90, 1.2, 90],
+     "size": [5, 11],
+     "alpha": 0.07,
+     "color": "#8d9db4",
+     "color2": "#8d9db4",
+     "wind": [0.5, 0, 0.2]
+    },
+    {"id": "trees", "type": "scatter", "shape": "tree", "count": 900, "area": [132, 300], "scale": [2, 4], "seed": 4}
+   ]
+  }
+ },
+ "shots": [
+  {
+   "name": "Корабль на волне",
+   "set": "sea",
+   "at": 0,
+   "dur": 6,
+   "camera": {"abs": true, "float": 0.8, "pos": {"from": [-46, 2.2, 52], "to": [-40, 2.6, 46]}, "look": {"target": "ship", "offset": [0, 7, 2]}, "lens": 32, "fstop": 8}
+  },
+  {
+   "name": "Облёт в системе корабля",
+   "set": "sea",
+   "at": 6,
+   "dur": 8,
+   "camera": {
+    "type": "path",
+    "target": "ship",
+    "ease": "inout",
+    "points": [[-30, 4, 34], [-17, 7, 16], [-13, 12, -4], [-16, 20, -34]],
+    "look": {"target": "ship", "points": [[0, 5, 8], [0, 6, 4], [0, 7, 0], [0, 7, 10]]},
+    "lens": 26,
+    "fstop": 5.6
+   }
+  },
+  {
+   "name": "На палубе, камера качается",
+   "set": "sea",
+   "at": 14,
+   "dur": 5,
+   "camera": {
+    "type": "follow",
+    "target": "ship",
+    "tilt": 0.85,
+    "offset": [1.5, 8.1, -9.4],
+    "look": {"target": "ship", "offset": [-0.4, 6.4, 12]},
+    "focus": {"keys": [[0, "helm"], [1.6, "helm"], [2.6, "lookout"], [5, "lookout"]]},
+    "lens": 28,
+    "fstop": 1.8,
+    "hand": 0.5,
+    "sharpRadius": 14
+   }
+  },
+  {
+   "name": "Стая и след",
+   "set": "sea",
+   "at": 1,
+   "dur": 5,
+   "camera": {"type": "path", "target": "ship", "points": [[10, 34, -70], [2, 38, -62]], "look": {"target": "ship", "offset": [0, 2, 6]}, "lens": 30, "fstop": 8}
+  },
+  {
+   "name": "Шторм",
+   "set": "storm",
+   "at": 0,
+   "dur": 7,
+   "camera": {
+    "abs": true,
+    "float": 0.6,
+    "pos": {"from": [-44, 3.4, -8], "to": [-36, 3.6, -2]},
+    "look": {"target": "ship", "offset": [0, 7, 0]},
+    "lens": 29,
+    "fstop": 5.6,
+    "hand": 1.4,
+    "roll": {"keys": [[0, -2], [2.4, 2.4], [4.9, -2.2], [7, 1.6]], "ease": "spline"}
+   }
+  },
+  {
+   "name": "Бухта ночью",
+   "set": "cove",
+   "at": 14,
+   "dur": 7,
+   "transition": {"type": "fade", "dur": 1},
+   "camera": {"abs": true, "pos": {"from": [14, 1.6, 22], "to": [11, 1.3, 18]}, "look": {"target": "boat", "offset": [0, 0.9, 0]}, "lens": 40, "fstop": 2.2, "hand": 0.4}
+  }
+ ]
+}

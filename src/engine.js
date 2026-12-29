@@ -4,12 +4,15 @@ import { installAtmosphere, merge, resolve, val, isAnim, clamp, lerp, smooth } f
 import { World, Environment, LOOK, applySky } from './world.js';
 import { Clouds, skyWindow, FULL_SKY } from './clouds.js';
 import { Meter } from './meter.js';
-import { Mirror } from './mirror.js';
+import { Mirror, MIRROR } from './mirror.js';
 import { Post } from './post.js';
 import { evalCamera, applyCamera } from './camera.js';
 import { buildEntity, placeAt } from './entities.js';
+import { Sea } from './ocean.js';
 
 installAtmosphere();
+// Порядок отрисовки берётся из сцены. По умолчанию three сортирует по номерам материалов, а они зависят от того, какая модель загрузилась раньше: после перемотки кадр отличался бы на стыках
+const rank = o => o.userData.rank ?? 0, nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || rank(a.object) - rank(b.object), farFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || b.z - a.z || rank(a.object) - rank(b.object);
 const moves = o => isAnim(o) || (!!o && typeof o === 'object' && Object.values(o).some(moves)); // есть ли внутри анимация
 const STYLES = {
   title: { font: 'serif', size: 104, weight: 600, color: '#f6f1e6', spacing: 14, x: .5, y: .5, align: 'center', upper: true }, subtitle: { font: 'serif', size: 44, weight: 500, color: '#e6dfcf', spacing: 4, x: .5, y: .6, align: 'center' },
@@ -21,7 +24,7 @@ export class Engine {
   constructor(canvas, o = {}) {
     this.out = canvas; this.g = canvas.getContext('2d'); this.o = { scale: 1, samples: 4, ...o };
     this.gl = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-    this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; this.gl.toneMapping = THREE.NoToneMapping; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.autoClear = false;
+    this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; this.gl.toneMapping = THREE.NoToneMapping; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.autoClear = false; this.gl.setOpaqueSort(nearFirst); this.gl.setTransparentSort(farFirst);
     this.gl.debug.onShaderError = (gl, p, v, f) => { throw new Error('шейдер: ' + (gl.getShaderInfoLog(f) || gl.getShaderInfoLog(v) || gl.getProgramInfoLog(p))); };
     this.post = new Post(this.gl); this.env = new Environment(this.gl); this.clouds = new Clouds(this.gl); this.meter = new Meter(this.gl); this.mirror = new Mirror(this.gl); this.curves = new Map(); this.cam = new THREE.PerspectiveCamera(); this.camB = new THREE.PerspectiveCamera(); this.sets = new Map(); this.texts = new Map(); this.free = null;
   }
@@ -49,8 +52,17 @@ export class Engine {
   }
   async buildSet(id) {
     const def = this.film.sets[id], world = new World(def.ground), list = def.entities ||= [], by = {}; list.forEach((d, i) => { d.id ||= `${d.type}${i + 1}`; if (by[d.id]) throw new Error(`${id}: id "${d.id}" повторяется`); by[d.id] = d; });
-    const ctx = { heightAt: (x, z) => world.heightAt(x, z), text: p => this.text(p), url: p => './' + p, placeOf: (k, t) => { if (!by[k]) throw new Error(`${id}: нет объекта "${k}"`); return placeAt(by[k], t, ctx); } };
-    const entities = await Promise.all(list.map(d => buildEntity(d, ctx))); entities.forEach(e => world.scene.add(e.obj)); return { id, def, world, ctx, entities };
+    const find = k => { if (!by[k]) throw new Error(`${id}: нет объекта "${k}"`); return by[k]; }, seas = new Map(), pools = list.filter(d => d.type === 'water'), wind = val(merge(merge(LOOK, this.channel.look), def.look).wind.dir, 0), last = new Map();
+    const ctx = {
+      heightAt: (x, z) => world.heightAt(x, z), text: p => this.text(p), url: p => './' + p, gl: this.gl, hulls: new Map(),
+      placeOf: (k, t) => { const m = last.get(k); if (m?.t === t) return m.e; const e = placeAt(find(k), t, ctx); last.set(k, { t, e }); return e; },
+      // вода площадки: без имени - первая в списке. surface - верх волн над точкой, swell - качка шлюпки в этой точке
+      water: k => { const d = k === undefined ? pools[0] : find(k); if (d?.type !== 'water') throw new Error(`${id}: float - на площадке нет воды${k ? ` "${k}"` : ''}`); if (!seas.has(d)) seas.set(d, new Sea(d, placeAt(d, 0, ctx).p, wind, ctx.heightAt)); return seas.get(d); },
+      surface: (x, z, t) => pools.reduce((m, d) => { const s = ctx.water(d.id); return s.n && s.inside(x, z) ? Math.max(m, s.height(x, z, t)) : m; }, -1e9),
+      swell: (x, z, t) => { const s = pools.length && ctx.water(); return s ? s.ride({}, [2.5, 6], x, z, 0, 0, 0, t).y - s.y : 0; },
+      boats: w => list.filter(d => d.float?.wake && (d.float.on ?? pools[0].id) === w.id).map(d => { const calm = { ...d, float: undefined, abs: true }; return { k: t => (d.show && (t < d.show[0] || t >= (d.show[1] ?? 1e9)) ? 0 : +d.float.wake), size: () => d.float.size || ctx.hulls.get(d) || [2, 5], rest: t => placeAt(calm, t, ctx), now: t => ctx.placeOf(d.id, t) }; }),
+    };
+    const entities = await Promise.all(list.map(d => buildEntity(d, ctx))); entities.forEach(e => world.scene.add(e.obj)); let k = 0; world.scene.traverse(o => { o.userData.rank = k++; }); return { id, def, world, ctx, entities };
   }
   async rebuild(id) { this.curves.clear(); const s = this.sets.get(id); this.sets.delete(id); if (s) (await s.catch(() => null))?.world.dispose(); this.retime(); }
   forget() { this.curves.clear(); this.clouds.clear(); this.env.clear(); } // выбросить всё накопленное: следующий кадр считается с нуля
@@ -59,10 +71,14 @@ export class Engine {
 
   camAt(set, s, x, plan) { const F = !plan && this.free; return F ? { pos: F.pos, look: F.look, roll: 0, fov: F.fov, dof: [0, 10, 0] } : evalCamera(s.camera || {}, x, s._span, this.setTime(s, x), set.ctx, this.vh); }
   stage(set, s, raw, x, plan) { // расставляет всё на момент x: вид, небо, объекты, камеру
-    const st = this.setTime(s, x), L = resolve(raw, x, s._span), sky = applySky(L, st), e = this.camAt(set, s, x, plan); applyCamera(this.cam, e, this.vw / this.vh); for (const n of set.entities) n.update(st);
+    const st = this.setTime(s, x), L = resolve(raw, x, s._span), sky = applySky(L, st), e = this.camAt(set, s, x, plan); applyCamera(this.cam, e, this.vw / this.vh); for (const n of set.entities) n.update(st); this.lamps(set, e.pos);
     const d = Math.hypot(...e.look.map((v, j) => v - e.pos[j])), f = Math.min(1, L.sun.shadowRadius * .75 / d); set.world.apply(L, sky, new THREE.Vector3(...e.pos.map((v, j) => v + (e.look[j] - v) * f)), this.env); return { L, e, st };
   }
-  reflect(set, st) { const m = set.entities.filter(e => e.mirror && e.obj.visible), y = m.length ? m[0].at(st).p[1] : 0; if (!m.length || this.cam.position.y <= y) return false; this.mirror.render(set.world.scene, this.cam, y, m.map(e => e.obj), this.vw, this.vh); return true; }
+  lamps(set, cam) { // лампы площадки для дыма, тумана и дождя
+    const L = set.entities.filter(n => n.lamp && n.obj.visible && n.lamp.intensity > 0).map(({ obj, lamp: l }) => { const p = obj.position, s = l.isSpotLight, d = s ? l.target.position.clone().applyQuaternion(obj.quaternion).normalize() : p; return { x: p.x, y: p.y, z: p.z, range: l.distance, color: l.color.toArray(), intensity: l.intensity, dir: s ? d.toArray() : [0, 1, 0], cos: s ? Math.cos(l.angle) : -2, edge: s ? Math.cos(l.angle * (1 - l.penumbra)) : -1 }; });
+    for (const n of set.entities) if (n.lamps && n.obj.visible) n.lamps(L, cam);
+  }
+  reflect(set, st) { const m = set.entities.filter(e => e.mirror && e.obj.visible), y = m.length ? m[0].at(st).p[1] : 0; if (!m.length) return false; if (this.cam.position.y <= y) { MIRROR.uMirOn.value = 0; return false; } this.mirror.render(set.world.scene, this.cam, y, m.map(e => e.obj), this.vw, this.vh, m[0].waves); return true; }
   // автоэкспозиция: план заранее промеряется целиком, поэтому привыкание камеры не зависит от того, с какого кадра начали
   async exposure(i, set, s, raw, tl, still) {
     const a = raw.grade.auto; if (!(a > 0)) return 1; const key = JSON.stringify([s, set.def, this.channel.look]); let c = this.curves.get(i);
@@ -76,7 +92,7 @@ export class Engine {
   async drawShot(i, tl, alpha = 1, frame = 0) {
     const s = this.film.shots[i], set = await this.getSet(s.set), { world, ctx } = set, N = this.o.sub || 1, h = .5 / this.film.fps, P = this.post;
     const raw = this.look(s), custom = raw.shader ? await this.text(raw.shader) : null, vol = raw.clouds.volume === true, live = vol && (raw.clouds.live === true || ['sun', 'sky', 'clouds', 'fog', 'wind'].some(k => moves(raw[k])));
-    const win = !vol ? null : this.free ? FULL_SKY : skyWindow(Array.from({ length: 25 }, (_, k) => this.camAt(set, s, s._span * k / 24)).flatMap(c => (set.entities.some(e => e.mirror) ? [c, { ...c, look: [c.look[0], 2 * c.pos[1] - c.look[1], c.look[2]] }] : [c])), this.vw / this.vh); // в зеркале видно и то небо, что выше кадра
+    const win = !vol ? null : this.free ? FULL_SKY : skyWindow(Array.from({ length: 25 }, (_, k) => this.camAt(set, s, s._span * k / 24)).flatMap(c => (set.entities.some(e => e.mirror) ? [c, { ...c, look: [c.look[0], 2 * c.pos[1] - c.look[1], c.look[2]] }] : [c])), this.vw / this.vh, set.entities.some(e => e.waves)); // в зеркале видно и то небо, что выше кадра
     const sky = async (id, x, step) => world.setSky(vol ? await this.clouds.prepare(i + id, resolve(raw, x, s._span), this.setTime(s, x), win, step, this.vh) : null), still = () => sky('s', s._span / 2, this.o.draft ? 2.2 : 1);
     const gain = await this.exposure(i, set, s, raw, tl, still); if (live) await sky('l', tl, 2.2); else await still();
     if (N > 1) P.begin(); let e, L, st; const spots = set.entities.filter(n => n.spot);

@@ -77,15 +77,16 @@ void main(){
 
 const D = Math.PI / 180, LOW = -1.5 * D;
 export const FULL_SKY = { v: [0, Math.PI, (90 * D + LOW) / 2, (90 * D - LOW) / 2], ppr: 1.4, pos: [0, 2, 0] };
-// окно неба для всех положений камеры за план: [{ pos, look, fov, roll }]. null - неба в кадре нет
-export function skyWindow(poses, aspect) {
+// окно неба для всех положений камеры за план: [{ pos, look, fov, roll, lean }]. null - неба в кадре нет. wide - запас для волн: они отражают небо далеко за краями кадра
+export function skyWindow(poses, aspect, wide = false) {
   let a0 = 1e9, a1 = -1e9, top = -1e9, fov = 180, prev = null, full = false;
   for (const c of poses) {
-    const d = c.look.map((v, i) => v - c.pos[i]), l = Math.hypot(...d) || 1, el = Math.asin(clamp(d[1] / l, -1, 1)), r = Math.abs(c.roll || 0), tv = Math.tan(c.fov * D / 2), th = tv * aspect; let az = Math.atan2(d[0], d[2]);
+    const d = c.look.map((v, i) => v - c.pos[i]), l = Math.hypot(...d) || 1, el = Math.asin(clamp(d[1] / l, -1, 1)), r = Math.abs(c.roll || 0) + (c.lean || 0), tv = Math.tan(c.fov * D / 2), th = tv * aspect; let az = Math.atan2(d[0], d[2]);
     if (prev !== null) az -= Math.round((az - prev) / (2 * Math.PI)) * 2 * Math.PI; prev = az; // облёт камеры не должен рваться на ±180°
     const near = Math.cos(el) - tv * Math.abs(Math.sin(el)); if (near < .2) full = true; const w = Math.atan2(th, Math.max(near, .2)) + r + 4 * D;
     a0 = Math.min(a0, az - w); a1 = Math.max(a1, az + w); top = Math.max(top, el + c.fov * D / 2 + r * aspect + 3 * D); fov = Math.min(fov, c.fov);
   }
+  if (wide) { top = 80 * D; a0 -= 40 * D; a1 += 40 * D; }
   if (top < LOW) return null; top = clamp(top, 6 * D, 90 * D); full ||= a1 - a0 >= 2 * Math.PI; const m = poses[poses.length >> 1];
   return { v: [full ? 0 : (a0 + a1) / 2, full ? Math.PI : (a1 - a0) / 2, (top + LOW) / 2, (top - LOW) / 2], ppr: 1 / (fov * D), pos: m.pos };
 }

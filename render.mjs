@@ -13,13 +13,16 @@ const ff = () => { if (process.env.FFMPEG) return process.env.FFMPEG; if (spawnS
 const run = a => { const r = spawnSync(ff(), ['-v', 'error', '-y', ...a], { encoding: 'utf8', cwd: root }); if (r.status) throw new Error('ffmpeg: ' + r.stderr); };
 const shot = (p, t, q = .9) => p.evaluate(async (t, q) => { const s = performance.now(); await cine.renderAt(t); return [cine.out.toDataURL('image/jpeg', q), performance.now() - s]; }, t, q);
 
-// голос сводится отдельно, музыка приглушается под него
+// голос сводится отдельно, музыка и шумы приглушаются под него. Глубина в дБ для каждой шины: film.mix = { music: { duck: 10 }, sfx: { duck: 5 } }, 0 - не трогать
+const DUCK = { music: 10, sfx: 5 };
 function mix(F, total, out) {
   const L = F.audio || []; if (!L.length) return false; const n = L.map((a, i) => `[${i}:a]aresample=48000,aformat=channel_layouts=stereo,${a.fadeIn ? `afade=t=in:d=${a.fadeIn},` : ''}${a.fadeOut && a.dur ? `afade=t=out:st=${a.dur - a.fadeOut}:d=${a.fadeOut},` : ''}volume=${a.gain ?? 0}dB,adelay=${Math.round((a.at || 0) * 1000)}:all=1,apad=whole_dur=${total}[a${i}]`);
   const bus = r => L.map((a, i) => ((a.role || 'sfx') === r ? `[a${i}]` : '')).join(''), cnt = r => L.filter(a => (a.role || 'sfx') === r).length, B = [];
   for (const r of ['voice', 'music', 'sfx']) if (cnt(r)) { n.push(`${bus(r)}amix=inputs=${cnt(r)}:normalize=0[${r}]`); B.push(r); }
-  if (B.includes('voice') && B.includes('music')) n.push('[voice]asplit=2[voice1][key]', '[music][key]sidechaincompress=threshold=0.03:ratio=6:attack=40:release=500[music1]');
-  const m = B.map(r => (B.includes('voice') && B.includes('music') && r !== 'sfx' ? `[${r}1]` : `[${r}]`)).join(''); n.push(`${m}amix=inputs=${B.length}:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=sample_fmts=s16:channel_layouts=stereo,atrim=0:${total}[o]`);
+  const depth = r => F.mix?.[r]?.duck ?? DUCK[r], low = B.includes('voice') ? B.filter(r => r !== 'voice' && depth(r) > 0) : [];
+  // управляющий сигнал - голос без пауз и выровненный, шина под ним сжимается почти до нуля и подмешивается к исходной: провал выходит заданной глубины и под громкий голос, и под тихий
+  if (low.length) n.push(`[voice]asplit=2[voice1][key0]`, `[key0]agate=threshold=0.006:ratio=20:attack=5:release=300,volume=40dB,alimiter=limit=0.9:level=0,asplit=${low.length}${low.map(r => `[key_${r}]`).join('')}`, ...low.map(r => `[${r}][key_${r}]sidechaincompress=threshold=0.01:ratio=20:attack=40:release=500:mix=${(1 - 10 ** (-depth(r) / 20)).toFixed(4)}[${r}1]`));
+  const m = B.map(r => (low.length && (r === 'voice' || low.includes(r)) ? `[${r}1]` : `[${r}]`)).join(''); n.push(`${m}amix=inputs=${B.length}:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=sample_fmts=s16:channel_layouts=stereo,atrim=0:${total}[o]`);
   run([...L.flatMap(a => ['-i', a.src]), '-filter_complex', n.join(';'), '-map', '[o]', out]); return true;
 }
 

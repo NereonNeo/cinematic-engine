@@ -1,6 +1,7 @@
 // Вайтбокс-манекен: скелет из простых форм и позы-функции времени. Один код для героя и для толпы.
 import * as THREE from 'three';
 import { clamp, lerp, smooth, rng } from './core.js';
+import { level, turn } from './place.js';
 
 const box = (x, y, z, cy = 0, cz = 0) => new THREE.BoxGeometry(x, y, z).translate(0, cy, cz);
 const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 3, 10).translate(0, -l / 2, 0);
@@ -46,12 +47,12 @@ export class Troop { // rows × cols манекенов на InstancedMesh
     this.group = new THREE.Group(); const armed = d.armed ?? n > 1;
     this.mesh = PARTS.map(([name, , , geo, m]) => { if (!armed && (name === 'sword' || name === 'shield')) return null; const k = new THREE.InstancedMesh(geo(), mats[m], n); k.castShadow = k.receiveShadow = true; k.frustumCulled = false; k.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(k); return k; });
   }
-  update(t, place, heightAt) { // place(t) -> {p, yaw} центра строя
+  update(t, place, heightAt) { // place(t) -> {p, yaw, q, deck} центра строя. На палубе строй стоит по её плоскости, а люди держатся почти прямо: lean 0 - отвесно, 1 - вместе с палубой
     const now = place(t), y0 = heightAt(now.p[0], now.p[2]);
     this.unit.forEach((u, i) => {
-      const dead = t > u.die, C = dead ? (u.at ||= place(u.die)) : now, c = cos(C.yaw), s = sin(C.yaw), x = C.p[0] + u.x * c + u.z * s, z = C.p[2] - u.x * s + u.z * c, y = this.n > 1 ? heightAt(x, z) + (C.p[1] - (dead ? heightAt(C.p[0], C.p[2]) : y0)) : C.p[1];
+      const dead = t > u.die, C = dead && !now.deck ? (u.at ||= place(u.die)) : now, c = cos(C.yaw), s = sin(C.yaw), o3 = C.deck && turn(C.q, [u.x, 0, u.z]), x = C.p[0] + (o3 ? o3[0] : u.x * c + u.z * s), z = C.p[2] + (o3 ? o3[2] : u.z * c - u.x * s), y = o3 ? C.p[1] + o3[1] : this.n > 1 ? heightAt(x, z) + (C.p[1] - (dead ? heightAt(C.p[0], C.p[2]) : y0)) : C.p[1];
       const o = dead ? samplePose([{ t: -1, clip: 'block' }, { t: u.die, clip: 'death', fade: .15 }], t, 0, 1) : samplePose(this.d.anim || 'idle', t - u.lag, u.ph, u.rate);
-      Rm.makeRotationY(C.yaw + (dead ? u.ph : 0)).setPosition(x, y, z); if (u.s !== 1) Rm.scale(SV.setScalar(u.s));
+      if (C.deck) { Rm.makeRotationFromQuaternion(level(C, dead ? 1 : this.d.lean ?? .3)); if (dead) Rm.multiply(T.makeRotationY(u.ph)); } else if (this.n === 1) Rm.makeRotationFromQuaternion(C.q); else Rm.makeRotationY(C.yaw + (dead ? u.ph : 0)); Rm.setPosition(x, y, z); if (u.s !== 1) Rm.scale(SV.setScalar(u.s));
       PARTS.forEach(([, par, pv], k) => {
         const q = k * 3; if (k < 11) E.set(o[q], o[q + 1], o[q + 2]); else E.set(0, 0, 0); if (!k) E.set(o[R], o[R + 1], o[R + 2]);
         T.makeRotationFromEuler(E).setPosition(pv[0] + (k ? 0 : o[R + 3]), pv[1] + (k ? 0 : o[R + 4]), pv[2] + (k ? 0 : o[R + 5])); M[k].multiplyMatrices(k ? M[par] : Rm, T); this.mesh[k]?.setMatrixAt(i, M[k]);

@@ -15,32 +15,39 @@ export const LOOK = {
   shader: null, // путь к .glsl с функцией vec3 custom(vec3 col, vec2 uv, float t)
 };
 
-const SKY_FRAG = /* glsl */`varying vec3 vD; uniform float uEnv, uSkyOn; uniform vec3 uGroundC; uniform sampler2D tSky; uniform vec4 uSkyV; ${ATMO}
-void main(){
-  vec3 d = normalize(vD), c = atmoSky(d);
-  if (uStars > 0.0 && d.y > 0.0) { vec2 q = vec2(atan(d.z, d.x)*95.0, asin(d.y)*120.0), i = floor(q); float h = aH(i);
-    if (h > 0.985) { float r = length(fract(q) - 0.5 - 0.3*(vec2(aH(i + 3.1), aH(i + 8.7)) - 0.5)); c += uStars*smoothstep(0.16, 0.0, r)*(h - 0.985)*66.0*(0.8 + 0.2*sin(uTime*3.0 + h*900.0))*smoothstep(0.02, 0.2, d.y); } }
-  if (uEnv < 0.5) { float s = dot(d, uSunDir); c += uSunCol*14.0*smoothstep(0.99985, 0.99996, s); }
-  if (uSkyOn > 0.5 && d.y > -0.012) { // готовое небо с объёмными облаками
-    float a = atan(d.x, d.z) - uSkyV.x; a = mod(a + 3.14159265, 6.2831853) - 3.14159265;
-    vec4 k = textureLod(tSky, vec2(a/uSkyV.y, (asin(clamp(d.y, -1.0, 1.0)) - uSkyV.z)/uSkyV.w)*0.5 + 0.5, 0.0); c = k.rgb + c*k.a;
+// облака поверх чистого неба c в направлении d: готовый буфер плана или плоский слой. Общее для купола и для отражений в волнах
+export const SKY_FN = /* glsl */`uniform float uSkyOn; uniform sampler2D tSky; uniform vec4 uSkyV;
+vec3 skyVeil(vec3 c, vec3 d, bool ready, int oct){
+  if (ready && uSkyOn > 0.5 && d.y > -0.012) { // за краем окна небо продолжается своим же отражением, без шва
+    float a = atan(d.x, d.z) - uSkyV.x; a = (mod(a + 3.14159265, 6.2831853) - 3.14159265)/uSkyV.y; a = 1.0 - abs(mod(a + 1.0, 4.0) - 2.0);
+    vec4 k = textureLod(tSky, vec2(a, min((asin(clamp(d.y, -1.0, 1.0)) - uSkyV.z)/uSkyV.w, 0.998))*0.5 + 0.5, 0.0); c = k.rgb + c*k.a;
   }
   if (uCloudV.x <= 0.0 && d.y > 0.01 && uCloud.y > 0.0) {
     vec2 p = cameraPosition.xz + d.xz/d.y*1500.0; float dist = length(d.xz)/d.y*1500.0;
-    float m = atmoCover(p, 6);
+    float m = atmoCover(p, oct);
     if (m > 0.003) {
-      float tw = atmoCover(p + normalize(uSunDir.xz + 1e-4)*uCloud.z*0.09, 4), sa = max(dot(d, uSunDir), 0.0);
+      float tw = atmoCover(p + normalize(uSunDir.xz + 1e-4)*uCloud.z*0.09, min(oct, 4)), sa = max(dot(d, uSunDir), 0.0);
       float lit = clamp(1.0 - tw*0.75 + (1.0 - m)*0.35, 0.12, 1.2);
       vec3 cc = uSunCol*(0.30 + 0.75*lit + 1.6*pow(sa, 10.0)*(1.0 - m)) + mix(uZen, uHor, 0.6)*0.55;
       float a = m*uCloud.y*smoothstep(0.01, 0.10, d.y)*exp(-dist/26000.0);
       c = mix(c, mix(atmoHaze(d), cc, exp(-dist/15000.0)), a);
     }
   }
+  return c;
+}
+vec3 skySeen(vec3 d){ return min(skyVeil(atmoSky(d), d, true, 3), vec3(14.0)); }`;
+const SKY_FRAG = /* glsl */`varying vec3 vD; uniform float uEnv, uDisc; uniform vec3 uGroundC; ${ATMO}\n${SKY_FN}
+void main(){
+  vec3 d = normalize(vD), c = atmoSky(d);
+  if (uStars > 0.0 && d.y > 0.0) { vec2 q = vec2(atan(d.z, d.x)*95.0, asin(d.y)*120.0), i = floor(q); float h = aH(i);
+    if (h > 0.985) { float r = length(fract(q) - 0.5 - 0.3*(vec2(aH(i + 3.1), aH(i + 8.7)) - 0.5)); c += uStars*smoothstep(0.16, 0.0, r)*(h - 0.985)*66.0*(0.8 + 0.2*sin(uTime*3.0 + h*900.0))*smoothstep(0.02, 0.2, d.y); } }
+  if (uEnv < 0.5) { float s = dot(d, uSunDir); c += uSunCol*14.0*uDisc*smoothstep(0.99985, 0.99996, s); }
+  c = skyVeil(c, d, uEnv < 0.5, 6);
   if (d.y < 0.0) c = mix(c, uEnv > 0.5 ? uGroundC*(uHor + uSunCol*0.35) : atmoHaze(d), smoothstep(0.0, -0.03, d.y));
   gl_FragColor = vec4(min(c, vec3(14.0)), 1.0);
 }`;
 const skyMat = env => new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, uniforms: { ...U, uEnv: { value: env }, uSkyOn: { value: 0 }, tSky: { value: null }, uSkyV: { value: new THREE.Vector4(0, 1, 0, 1) }, uGroundC: { value: new THREE.Vector3(.3, .27, .2) } },
+  side: THREE.BackSide, depthWrite: false, uniforms: { ...U, uEnv: { value: env }, uGroundC: { value: new THREE.Vector3(.3, .27, .2) } },
   vertexShader: env ? 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }'
     : 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix*vec4(mat3(viewMatrix)*position, 1.0); gl_Position = p.xyww; }',
   fragmentShader: SKY_FRAG });
@@ -119,7 +126,7 @@ export class World {
     }, { gA: V3(g.color), gB: V3(g.dry), gR: V3(g.rock), gSnow: { value: g.snow } });
     const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.frustumCulled = false; return m;
   }
-  setSky(k) { const u = this.dome.material.uniforms; u.uSkyOn.value = k ? 1 : 0; if (k) { u.tSky.value = k.rt.texture; u.uSkyV.value.fromArray(k.view); } } // буфер из clouds.js или null
+  setSky(k) { U.uSkyOn.value = k ? 1 : 0; if (k) { U.tSky.value = k.rt.texture; U.uSkyV.value.fromArray(k.view); } } // буфер из clouds.js или null
   // применяет вид: L уже посчитан на момент времени, sky - результат applySky, focus - куда смотрит камера
   apply(L, sky, focus, env) {
     const s = L.sun; this.sun.color.setRGB(...sky.col, THREE.LinearSRGBColorSpace); this.sun.intensity = s.intensity * sky.lum;
@@ -132,6 +139,6 @@ export class World {
     this.sun.target.position.copy(f); this.sun.position.copy(f).addScaledVector(dir, R * 4); this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld();
     this.scene.environment = env.get(rgb(this.g.color)).texture; this.scene.environmentIntensity = L.sky.env;
   }
-  dispose() { this.scene.traverse(o => { o.geometry?.dispose?.(); o.customDepthMaterial?.dispose(); if (o.isLight) o.dispose?.(); for (const m of [].concat(o.material || [])) m.dispose(); }); this.sun.shadow.map?.dispose(); }
+  dispose() { this.scene.traverse(o => { o.geometry?.dispose?.(); o.customDepthMaterial?.dispose(); o.customDistanceMaterial?.dispose(); if (o.isLight) o.dispose?.(); for (const m of [].concat(o.material || [])) m.dispose(); }); this.sun.shadow.map?.dispose(); }
 }
 export { noise2 };

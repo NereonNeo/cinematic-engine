@@ -24,17 +24,22 @@ export function fbm(x, y, oct = 5, s = 0) { let a = .5, r = 0, n = 0; for (let i
 
 // ---------- значения во времени ----------
 // 5 | [1,2,3] | "текст" | {from,to,t0,t1,ease} | {keys:[[t, значение, ease?], ...]}
+// ease "spline" у keys: гладкая кривая через все ключи, без остановки в каждом
 const mixV = (a, b, k) => Array.isArray(a) ? a.map((v, i) => mixV(v, b[i], k)) : typeof a === 'number' ? lerp(a, b, k) : k < 1 ? a : b;
 export const isAnim = v => v && typeof v === 'object' && !Array.isArray(v) && ('keys' in v || ('from' in v && 'to' in v));
-export function val(v, t, span = 1) {
-  if (!isAnim(v)) return v;
-  if (v.keys) {
-    const k = v.keys; if (t <= k[0][0]) return k[0][1];
-    for (let i = 1; i < k.length; i++) if (t < k[i][0]) return mixV(k[i - 1][1], k[i][1], ease(k[i][2] || v.ease, (t - k[i - 1][0]) / (k[i][0] - k[i - 1][0])));
-    return k[k.length - 1][1];
-  }
-  const a = v.t0 ?? 0, b = v.t1 ?? span; return mixV(v.from, v.to, ease(v.ease, (t - a) / Math.max(1e-6, b - a)));
+function bend(b, c, a, d, x, h, ha, hd) { // кубика Эрмита между b и c, наклон в ключах берётся по соседям a и d
+  if (Array.isArray(b)) return b.map((_, i) => bend(b[i], c[i], a?.[i], d?.[i], x, h, ha, hd));
+  const s = (c - b) / h, m = a === undefined ? s : (c - a) / ha, n = d === undefined ? s : (d - b) / hd, y = x * x, z = y * x; return (2 * z - 3 * y + 1) * b + (z - 2 * y + x) * h * m + (3 * y - 2 * z) * c + (z - y) * h * n;
 }
+// Общий разбор анимации. f превращает каждый ключ в число или точку: так один код ведёт и числа, и взгляд с объекта на объект, и фокус
+export function track(v, t, span = 1, f = x => x) {
+  if (!v.keys) { const a = v.t0 ?? 0, b = v.t1 ?? span, k = ease(v.ease, (t - a) / Math.max(1e-6, b - a)); return k <= 0 ? f(v.from) : k >= 1 ? f(v.to) : mixV(f(v.from), f(v.to), k); }
+  const k = v.keys, n = k.length - 1; if (t <= k[0][0]) return f(k[0][1]); if (t >= k[n][0]) return f(k[n][1]);
+  let i = 1; while (t >= k[i][0]) i++; const p = k[i - 1], q = k[i], h = q[0] - p[0], x = (t - p[0]) / h, e = q[2] || v.ease, A = f(p[1]);
+  if (e !== 'spline' || typeof A === 'string') return mixV(A, f(q[1]), ease(e, x));
+  const o = k[i - 2], r = k[i + 1]; return bend(A, f(q[1]), o && f(o[1]), r && f(r[1]), x, h, o && q[0] - o[0], r && r[0] - p[0]);
+}
+export const val = (v, t, span = 1) => isAnim(v) ? track(v, t, span) : v;
 export function resolve(o, t, span) { // рекурсивно считает все анимированные значения
   if (isAnim(o)) return val(o, t, span);
   if (Array.isArray(o) || !o || typeof o !== 'object') return o;
@@ -73,6 +78,7 @@ export const U = {
   uCloudSh: { value: 0 }, uStars: { value: 0 },
   uCloudV: { value: new THREE.Vector4() }, // объёмные: 0 - выключены, сдвиг покрытия, размер карты погоды (м), низ облаков (м)
   uCloudW: { value: new THREE.Vector2() }, // насколько ветер уже унёс облака (м)
+  uSkyOn: { value: 0 }, tSky: { value: null }, uSkyV: { value: new THREE.Vector4(0, 1, 0, 1) }, uDisc: { value: 1 }, // готовое небо плана и его окно, виден ли солнечный диск
   tWeather: { value: null }, uAir: { value: new THREE.Vector4(-1, 0, 0, 0) }, // ветер у земли: направление xz, сила, порывистость
 };
 export const ATMO = /* glsl */`
@@ -117,7 +123,7 @@ export function installAtmosphere() {
 }
 // Каждый материал проходит через patch(): получает атмосферу и, если нужно, свой шейдерный код (hook).
 export function patch(mat, key = '', hook = null, extra = null) {
-  mat.onBeforeCompile = s => { Object.assign(s.uniforms, U, extra || {}); if (hook) hook(s); mat.userData.shader = s; };
+  mat.onBeforeCompile = s => { Object.assign(s.uniforms, U, extra || {}); if (hook) hook(s); };
   mat.customProgramCacheKey = () => 'cine|' + key; mat.fog = true; return mat;
 }
 export function rep(src, a, b) { if (!src.includes(a)) throw new Error('шейдер: не найден фрагмент ' + a); return src.replace(a, b); }
