@@ -32,7 +32,7 @@ export class Sea {
     // пена: сколько моря белеет, известно из наблюдений по силе ветра. Порог сжатия гребня подбирается по самим волнам
     const u = 6.4 * Math.sqrt(H) * Math.min(1.25, (4.3 * Math.sqrt(H) / T) ** 1.5), white = clamp(3.84e-6 * u ** 3.41 * (s.foam ?? 1), 0, .4), a = [], b = [], n0 = this.bands[0].length;
     for (let i = 0; i < 4096; i++) { const x = r() * this.L[0], z = r() * this.L[0]; let jx = 1, jz = 1; big.forEach(([kx, kz, A, p, k], j) => { const c = Math.cos(kx * x + kz * z + p) * A * this.chop / k; jx -= kx * kx * c; jz -= kz * kz * c; if (j === n0 - 1) a.push(jx * jz); }); b.push(jx * jz); }
-    const cut = (v, q) => v.sort((x, y) => x - y)[Math.floor(clamp(q) * 4095)]; this.foam = white > 0 ? [cut(a, white), cut(a, white * 2.6), cut(b, white * .5), cut(b, white * 2)] : [-9, -8, -9, -8]; // след: полная и начало, свежая: полная и начало
+    const cut = (v, q) => v.sort((x, y) => x - y)[Math.floor(clamp(q) * 4095)]; this.foam = white > 0 ? [cut(a, white * .15), cut(a, white * .7), cut(b, white * .15), cut(b, white * .6)] : [-9, -8, -9, -8]; // след: полная и начало, свежая: полная и начало. Гребень бежит и тянет след за собой, поэтому пороги строже: вместе выходит как раз white
   }
   inside(x, z) { const [cx, cz, sx, sz] = this.box; return Math.abs(x - cx) <= sx / 2 && Math.abs(z - cz) <= sz / 2; }
   fade(x, z) { return this.shore ? smooth(0, 1.4 * this.H + .2, this.y - this.ground(x, z)) : 1; } // на мелководье волна гаснет
@@ -75,7 +75,7 @@ void main(){ vec2 p = vUv + 0.035*vec2(vn(vUv, 6.0) - 0.5, vn(vUv + 0.37, 6.0) -
 
 let lace = null; // рисунок пены один на всех
 const tile = (n, count, layers) => { // плитки лежат слоями одной текстуры: иначе не хватит текстурных входов на лампы с тенями
-  const O = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, depthBuffer: false, anisotropy: 8, count }, t = layers ? new THREE.WebGLArrayRenderTarget(n, n, layers, O) : new THREE.WebGLRenderTarget(n, n, O); return t;
+  const O = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, depthBuffer: false, anisotropy: 8, count }, t = layers ? new THREE.WebGLArrayRenderTarget(n, n, layers, O) : new THREE.WebGLRenderTarget(n, n, O); if (layers) t.textures.forEach(x => { x.wrapR = THREE.ClampToEdgeWrapping; }); return t; // второй текстуре three не задаёт wrapR
 };
 class Tiles {
   constructor(gl, sea) {
@@ -96,12 +96,12 @@ export const WAKE_GLSL = /* glsl */`
 uniform vec4 uWk[${NW}]; uniform vec2 uWkS[${NW}]; uniform int uWkN, uHullN; uniform vec4 uHull[${NH}], uHullS[${NH}];
 // p - точка воды (без сдвига волной), x: пена следа, y: где вода взбаламучена. Точки следа - где корабль был раньше: (x, z, возраст, сила)
 vec2 wakeAt(vec2 p){ float foam = 0.0, stir = 0.0;
-  for (int i = 0; i < uWkN - 1; i++) { vec4 a = uWk[i], b = uWk[i + 1]; if (a.w <= 0.0 || b.w <= 0.0) continue; vec2 d = b.xy - a.xy, e = p - a.xy; float l2 = dot(d, d), k = clamp(dot(e, d)/max(l2, 1e-4), 0.0, 1.0), age = mix(a.z, b.z, k), s = mix(a.w, b.w, k), hw = uWkS[i].x, r = length(e - d*k);
-    float w = hw*(0.62 + 0.05*age), core = (1.0 - smoothstep(w*0.35, w, r))*exp(-age/11.0), arm = hw*0.9 + 0.34*uWkS[i].y*age, x = (r - arm)/(0.35*hw + 0.07*uWkS[i].y*age), side = exp(-x*x)*0.62*exp(-age/6.5); // расходящиеся усы: угол Кельвина
+  for (int i = 0; i < uWkN - 1; i++) { vec4 a = uWk[i], b = uWk[i + 1]; if (a.w <= 0.0 || b.w <= 0.0) continue; vec2 d = b.xy - a.xy, e = p - a.xy; float l2 = dot(d, d), k0 = dot(e, d)/max(l2, 1e-4), k = clamp(k0, 0.0, 1.0), age = mix(a.z, b.z, k), s = mix(a.w, b.w, k), hw = uWkS[i].x, r = length(e - d*k);
+    float w = hw*(0.62 + 0.05*age), core = (1.0 - smoothstep(w*0.35, w, r))*exp(-age/11.0), arm = hw*0.9 + 0.34*uWkS[i].y*age, x = (r - arm)/(0.22*hw + 0.035*uWkS[i].y*age), side = exp(-x*x)*0.5*exp(-age/4.0)*step(abs(k0 - 0.5), 0.75); // расходящиеся усы: угол Кельвина. Только сбоку от своего отрезка, иначе кольца от всех отрезков зальют середину
     foam = max(foam, max(core, side)*s); stir = max(stir, (1.0 - smoothstep(w, w*1.6, r))*exp(-age/16.0)*s); }
   return vec2(foam, stir); }
 float hullFoam(vec2 w){ float m = 0.0; // бурун вдоль борта, сильнее у носа и на ходу
-  for (int i = 0; i < uHullN; i++) { vec4 h = uHull[i], s = uHullS[i]; vec2 d = w - h.xy; vec2 q = vec2(d.x*h.w - d.y*h.z, d.x*h.z + d.y*h.w)/s.xy; float r = length(vec2(q.x*(1.0 + 0.30*smoothstep(0.2, 1.0, q.y)), q.y)), out1 = (r - 0.86)*s.x;
+  for (int i = 0; i < uHullN; i++) { vec4 h = uHull[i], s = uHullS[i]; vec2 d = w - h.xy; vec2 q = vec2(d.x*h.w - d.y*h.z, d.x*h.z + d.y*h.w)/s.xy; float r = length(vec2(q.x*(1.0 + 0.30*smoothstep(0.2, 1.0, q.y)), q.y)), out1 = (r - 0.86)*s.x; q.y = clamp(q.y, -1.0, 1.0); // дальше кормы границы ниже поменялись бы местами
     m = max(m, smoothstep(-0.9, 0.0, out1)*(1.0 - smoothstep(0.1, 0.5 + 0.55*s.z*(0.5 + 0.5*q.y), out1))*clamp(0.35 + 0.22*s.z*(1.0 + 0.8*q.y), 0.0, 1.0)*s.w); }
   return m; }`;
 export const wakeUniforms = () => ({ uWk: { value: Array.from({ length: NW }, () => new THREE.Vector4()) }, uWkS: { value: Array.from({ length: NW }, () => new THREE.Vector2()) }, uWkN: { value: 0 }, uHullN: { value: 0 }, uHull: { value: Array.from({ length: NH }, () => new THREE.Vector4()) }, uHullS: { value: Array.from({ length: NH }, () => new THREE.Vector4()) } });
@@ -135,7 +135,7 @@ export function seaMesh(d, sea, bed, gl, extra) {
       { vec2 p = clamp(cameraPosition.xz + position.xz, wBox.xy - 0.5*wBox.zw, wBox.xy + 0.5*wBox.zw), n = position.y*uTile.xy*uTile.w; // сколько точек плитки в одной ячейке сетки
       vX0 = p; vFade = smoothstep(0.0, uSea.y, seaBed(p)); vec3 w = (textureLod(tWave, vec3(p*uTile.x, 0.0), log2(max(n.x, 1.0))).xyz + textureLod(tWave, vec3(p*uTile.y, 1.0), log2(max(n.y, 1.0))).xyz)*vFade;
       vUp = w.y; transformed = vec3(p.x - wBox.x + w.x, w.y, p.y - wBox.y + w.z); vWW = (modelMatrix*vec4(transformed, 1.0)).xyz; }`);
-    s.fragmentShader = rep(s.fragmentShader, '#include <common>', '#include <common>\n' + HEAD + 'uniform highp sampler2DArray tWave, tSlope; uniform sampler2D tTrail, tLace, tRefl; uniform mat4 uReflM; uniform float uMirOn; uniform vec4 uSea, uFoam; uniform vec3 uGlowC;');
+    s.fragmentShader = rep(s.fragmentShader, '#include <common>', '#include <common>\n' + HEAD + 'uniform highp sampler2DArray tWave, tSlope; uniform sampler2D tTrail, tLace, tRefl; uniform mat4 uReflM; uniform float uMirOn; uniform vec4 uSea, uFoam, uAir; uniform vec3 uGlowC;');
     s.fragmentShader = rep(s.fragmentShader, '#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${SKY_FN}\n${WAKE_GLSL}
       float micro(vec2 p){ return aF(p*2.3 + uTime*vec2(0.55, 0.3), 3)*0.5 + aF(p*7.1 - uTime*vec2(0.5, 1.1), 2)*0.13; }
       // отражение: небо берётся по направлению луча, предметы - из зеркального вида, если луч туда попадает
@@ -152,9 +152,13 @@ export function seaMesh(d, sea, bed, gl, extra) {
       float wVar = (max(texture(tWave, u0).w - dot(s0.xy, s0.xy), 0.0) + max(texture(tWave, u1).w - dot(s1.xy, s1.xy), 0.0) + max(texture(tWave, u2).w - dot(s2.xy, s2.xy), 0.0)*ww*ww)*vFade*vFade;
       { float e = 0.05, h0 = micro(vX0); sl += vec2(micro(vX0 + vec2(e, 0.0)) - h0, micro(vX0 + vec2(0.0, e)) - h0)/e*ww*(0.05*wNear + 0.10*rest*(1.0 - smoothstep(40.0, 300.0, wDist))); }
       // пена: свежая на сжатом гребне, старая - где гребень уже прошёл, плюс след и бурун у борта
-      vec2 wk = wakeAt(vX0); float fresh = smoothstep(uFoam.w, uFoam.z, (1.0 + jc.x)*(1.0 + jc.y)), old = texture(tTrail, u0.xy).r*vFade, amt = clamp(max(max(fresh, old*0.8), max(wk.x, hullFoam(vWW.xz))), 0.0, 1.0);
-      vec2 l0 = texture(tLace, vX0/9.0).rg, l1 = texture(tLace, (wR*vX0)/2.7 + 0.2).rg, l2 = texture(tLace, vX0/61.0).rg; float net = clamp(l0.r*0.62 + l1.r*0.5, 0.0, 1.0), blot = l0.g*0.55 + l2.g*0.45;
-      float foam = smoothstep(0.0, 0.42, amt*1.35 - (1.0 - net)*(1.0 - amt*amt*0.75) - (blot - 0.45)*0.9*(1.0 - amt))*smoothstep(0.02, 0.25, amt), edge = (1.0 - smoothstep(0.02, 0.45, wDeep + 0.12*sin(uTime*0.9 + l2.g*18.0)))*net; foam = clamp(max(foam, edge*0.7), 0.0, 1.0);
+      vec2 wk = wakeAt(vX0); float fresh = smoothstep(uFoam.w, uFoam.z, (1.0 + jc.x)*(1.0 + jc.y));
+      vec2 l0 = texture(tLace, vX0/9.0).rg, l1 = texture(tLace, (wR*vX0)/2.7 + 0.2).rg, l2 = texture(tLace, vX0/61.0).rg, wq = vec2(dot(vX0, vec2(uAir.y, -uAir.x)), dot(vX0, uAir.xy)); float net = clamp(l0.r*0.62 + l1.r*0.5, 0.0, 1.0);
+      // ветер вытягивает старую пену в полосы, а край пятна рвёт: ровного контура у неё не бывает
+      float strip = smoothstep(0.36, 0.62, texture(tLace, wq*vec2(1.0/23.0, 1.0/130.0)).g*0.55 + texture(tLace, wq*vec2(1.0/6.0, 1.0/37.0) + 0.4).g*0.45);
+      vec2 tear = (vec2(l2.g, texture(tLace, vX0.yx/47.0 + 0.3).g) - 0.5)*14.0 + (vec2(l0.g, texture(tLace, vX0.yx/8.0 + 0.6).g) - 0.5)*4.0; float old = texture(tTrail, (vX0 + tear)*uTile.x).r*vFade;
+      float amt = clamp(max(max(fresh*(0.55 + 0.9*l0.g)*smoothstep(-0.05, 0.30, vUp/max(uSea.x, 0.05)), /* рвётся гребень, а не ложбина */ old*(0.28 + 0.52*strip)), max(wk.x, hullFoam(vWW.xz))*(0.55 + 0.9*l0.g)), 0.0, 1.0), px = length(fwidth(vX0)), soft = mix(0.16, 0.60, smoothstep(0.15, 1.6, px)); // вдали ячейки меньше пикселя: там пена - ровная доля белого
+      float foam = smoothstep(1.0 - amt*1.12 - soft, 1.0 - amt*1.12 + soft, net)*smoothstep(0.03, 0.22, amt), edge = (1.0 - smoothstep(0.02, 0.45, wDeep + 0.12*sin(uTime*0.9 + l2.g*18.0)))*net; foam = clamp(max(foam, edge*0.7), 0.0, 1.0);
       sl *= 1.0 - 0.45*wk.y; vec3 wN = normalize(vec3(-sl.x/max(1.0 + jc.x, 0.25), 1.0, -sl.y/max(1.0 + jc.y, 0.25))); wN.xz += foam*wNear*0.30*(vec2(net, l1.g) - vec2(0.55, 0.45)); { float f = dot(wN, wV); wN = normalize(wN + wV*max(0.02 - f, 0.0)); } // отвёрнутых от камеры граней не видно
       vec3 wBody = mix(diffuseColor.rgb*2.4 + vec3(0.010, 0.022, 0.018), diffuseColor.rgb, 1.0 - exp(-max(wDeep, 0.0)*0.5)); wBody = mix(wBody, uGlowC*0.35, clamp(wk.y*0.35 + old*0.25, 0.0, 0.5)); // под пеной вода светлее от пузырьков
       diffuseColor.rgb = mix(wBody, vec3(0.80, 0.84, 0.86)*(0.72 + 0.28*net), foam); diffuseColor.a = smoothstep(-0.02, 0.30, wDeep);`);

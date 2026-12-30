@@ -21,7 +21,7 @@ function mix(F, total, out) {
   for (const r of ['voice', 'music', 'sfx']) if (cnt(r)) { n.push(`${bus(r)}amix=inputs=${cnt(r)}:normalize=0[${r}]`); B.push(r); }
   const depth = r => F.mix?.[r]?.duck ?? DUCK[r], low = B.includes('voice') ? B.filter(r => r !== 'voice' && depth(r) > 0) : [];
   // управляющий сигнал - голос без пауз и выровненный, шина под ним сжимается почти до нуля и подмешивается к исходной: провал выходит заданной глубины и под громкий голос, и под тихий
-  if (low.length) n.push(`[voice]asplit=2[voice1][key0]`, `[key0]agate=threshold=0.006:ratio=20:attack=5:release=300,volume=40dB,alimiter=limit=0.9:level=0,asplit=${low.length}${low.map(r => `[key_${r}]`).join('')}`, ...low.map(r => `[${r}][key_${r}]sidechaincompress=threshold=0.01:ratio=20:attack=40:release=500:mix=${(1 - 10 ** (-depth(r) / 20)).toFixed(4)}[${r}1]`));
+  if (low.length) n.push(`[voice]asplit=2[voice1][key0]`, `[key0]agate=threshold=0.002:ratio=20:attack=5:release=300,volume=52dB,alimiter=limit=0.9:level=0,asplit=${low.length}${low.map(r => `[key_${r}]`).join('')}`, ...low.map(r => `[${r}][key_${r}]sidechaincompress=threshold=0.01:ratio=20:attack=40:release=500:mix=${(1 - 10 ** (-depth(r) / 20)).toFixed(4)}[${r}1]`));
   const m = B.map(r => (low.length && (r === 'voice' || low.includes(r)) ? `[${r}1]` : `[${r}]`)).join(''); n.push(`${m}amix=inputs=${B.length}:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=sample_fmts=s16:channel_layouts=stereo,atrim=0:${total}[o]`);
   run([...L.flatMap(a => ['-i', a.src]), '-filter_complex', n.join(';'), '-map', '[o]', out]); return true;
 }
