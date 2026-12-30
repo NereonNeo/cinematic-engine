@@ -229,9 +229,9 @@
      "dur": 7,
      "balls": [
       {
-       "t": 1.2,
+       "t": 1.14,
        "from": [2, 2.2, 22],
-       "vel": [-1.5, 4.2, 27],
+       "vel": [-1.7, 4.0, -27],
        "radius": 0.45
       }
      ],
@@ -281,8 +281,27 @@
      "id": "blast",
      "type": "particles",
      "preset": "blast",
-     "pos": [0.6, 1.7, 0.9],
-     "t0": 1.92
+     "pos": [0.7, 2.0, 0.9],
+     "t0": 1.92,
+     "dir": [0.1, 0.45, 1],
+     "spread": 0.85,
+     "count": 130,
+     "speed": 9,
+     "size": [0.5, 3.2],
+     "alpha": 0.42
+    },
+    {
+     "id": "blast2",
+     "type": "particles",
+     "preset": "blast",
+     "pos": [0.6, 2.1, -1.0],
+     "t0": 1.94,
+     "dir": [0, 0.4, -1],
+     "spread": 0.8,
+     "count": 260,
+     "speed": 13,
+     "seed": 9,
+     "alpha": 0.55
     },
     {
      "id": "emb",

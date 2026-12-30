@@ -1,0 +1,304 @@
+{
+ "title": "Битва: толпа, взрыв, завал, деревня",
+ "channel": "studio",
+ "fps": 24,
+ "size": [1920, 1080],
+ "aspect": 2.0,
+ "fadeOut": 1,
+ "captions": [
+  {"text": "Две армии по две тысячи человек: каждый боец идёт своим шагом, ступает по настоящему рельефу и держит своё место в строю", "t0": 1, "t1": 5.4},
+  {"text": "Камера летит вдоль строя вместе с ним", "t0": 6.4, "t1": 10.4},
+  {"text": "Командир показывает рукой, фокус переходит на поле", "t0": 11.4, "t1": 15.2},
+  {"text": "Ядро пробивает стену на склоне, камни катятся по настоящему рельефу", "t0": 22.6, "t1": 27.6},
+  {"text": "Готовый завал из камней разного размера", "t0": 28.8, "t1": 33},
+  {"text": "Дома не заходят друг в друга и не висят над склоном", "t0": 34.6, "t1": 38.6}
+ ],
+ "sets": {
+  "field": {
+   "ground": {"seed": 11, "amp": 9, "flat": 120, "mountains": 900},
+   "look": {
+    "sun": {"el": 19, "az": 28, "shadowRadius": 45, "shadowSize": 4096, "intensity": 5},
+    "clouds": {"volume": true, "cover": 0.45, "speed": 9},
+    "fog": {"density": 0.00025, "uniform": 2e-05, "sun": 0.55},
+    "beams": {"dust": 0.0005},
+    "wind": {"speed": 8, "dir": 70, "gust": 0.5},
+    "grade": {"exposure": 1.6, "contrast": 0.7}
+   },
+   "entities": [
+    {
+     "id": "blue",
+     "type": "crowd",
+     "rows": 25,
+     "cols": 80,
+     "spacing": [1.25, 1.7],
+     "color": "#4d668f",
+     "seed": 3,
+     "path": {"points": [[0, 0, -68], [0, 0, -1.3]], "t0": 0, "t1": 19},
+     "anim": [{"t": 0, "clip": "march"}, {"t": 14, "clip": "run"}, {"t": 19, "clip": "attack"}],
+     "casualties": {"share": 0.3, "t0": 19.5, "t1": 27}
+    },
+    {
+     "id": "red",
+     "type": "crowd",
+     "rows": 25,
+     "cols": 80,
+     "spacing": [1.25, 1.7],
+     "color": "#97473c",
+     "seed": 8,
+     "path": {"points": [[0, 0, 68], [0, 0, 1.3]], "t0": 0, "t1": 19},
+     "anim": [{"t": 0, "clip": "march"}, {"t": 14, "clip": "run"}, {"t": 19, "clip": "attack"}],
+     "casualties": {"share": 0.35, "t0": 19.5, "t1": 27}
+    },
+    {"id": "fb0", "type": "flag", "color": "#4d668f", "pole": 5, "size": [2.4, 1.4], "attach": {"to": "blue", "offset": [-20, 0, 1.4]}},
+    {"id": "fb1", "type": "flag", "color": "#4d668f", "pole": 5, "size": [2.4, 1.4], "attach": {"to": "blue", "offset": [6, 0, 1.4]}},
+    {"id": "fb2", "type": "flag", "color": "#4d668f", "pole": 5, "size": [2.4, 1.4], "attach": {"to": "blue", "offset": [31, 0, 1.4]}},
+    {"id": "fr0", "type": "flag", "color": "#97473c", "pole": 5, "size": [2.4, 1.4], "attach": {"to": "red", "offset": [-13, 0, 1.4]}},
+    {"id": "fr1", "type": "flag", "color": "#97473c", "pole": 5, "size": [2.4, 1.4], "attach": {"to": "red", "offset": [11, 0, 1.4]}},
+    {"id": "fr2", "type": "flag", "color": "#97473c", "pole": 5, "size": [2.4, 1.4], "attach": {"to": "red", "offset": [37, 0, 1.4]}},
+    {
+     "id": "dustA",
+     "type": "particles",
+     "preset": "dust",
+     "count": 700,
+     "attach": {"to": "blue", "offset": [0, 0.2, -24]},
+     "area": [100, 0.3, 40],
+     "size": [1, 4.5],
+     "alpha": 0.2,
+     "color": "#8f7d60",
+     "color2": "#a89675"
+    },
+    {
+     "id": "dustB",
+     "type": "particles",
+     "preset": "dust",
+     "count": 700,
+     "attach": {"to": "red", "offset": [0, 0.2, -24]},
+     "area": [100, 0.3, 40],
+     "size": [1, 4.5],
+     "alpha": 0.2,
+     "color": "#8f7d60",
+     "color2": "#a89675",
+     "seed": 12
+    },
+    {"id": "chief", "type": "dummy", "color": "#6d5b8c", "pos": [-58, 0, -14], "rot": 75, "anim": [{"t": 0, "clip": "idle"}, {"t": 13.2, "clip": "point", "fade": 0.5}]},
+    {"id": "aide", "type": "dummy", "color": "#5a6a7c", "pos": [-59.6, 0, -15.2], "rot": 70, "anim": "talk"},
+    {"id": "trees", "type": "scatter", "shape": "tree", "count": 900, "area": [125, 480], "scale": [1.4, 3], "seed": 4},
+    {"id": "grass", "type": "scatter", "shape": "grass", "count": 9000, "area": [0, 28], "center": [-57, 0, -15], "scale": [0.6, 1.3], "seed": 9, "show": [12.005, 17]}
+   ]
+  },
+  "hill": {
+   "ground": {"seed": 21, "amp": 16, "scale": 130, "flat": 5, "mountains": 600},
+   "look": {
+    "sun": {"el": 21, "az": 48, "shadowRadius": 26, "shadowSize": 4096, "intensity": 4.4},
+    "clouds": {"volume": true, "cover": 0.5},
+    "fog": {"density": 0.0008},
+    "wind": {"speed": 7, "dir": 100},
+    "grade": {"exposure": 1.3, "contrast": 0.66}
+   },
+   "entities": [
+    {
+     "id": "wall",
+     "type": "physics",
+     "layout": "wall",
+     "cols": 18,
+     "rows": 11,
+     "brick": [0.95, 0.44, 0.65],
+     "color": "#a89d8b",
+     "pos": [-70, 0, 20],
+     "dur": 9,
+     "balls": [{"t": 1.3, "from": [2.2, 1.6, 24], "vel": [-2, 5.2, -30], "radius": 0.36, "density": 14}],
+     "blasts": [{"t": 2.06, "pos": [0.6, 2.0, 0.5], "force": 10, "radius": 3.8}]
+    },
+    {
+     "id": "front",
+     "type": "particles",
+     "preset": "blast",
+     "pos": [-69.4, 2.1, 20.9],
+     "t0": 2.06,
+     "dir": [0.1, 0.5, 1],
+     "spread": 0.85,
+     "count": 130,
+     "speed": 9,
+     "size": [0.5, 3.2],
+     "alpha": 0.34
+    },
+    {
+     "id": "back",
+     "type": "particles",
+     "preset": "blast",
+     "pos": [-69.4, 2.1, 19.0],
+     "t0": 2.08,
+     "dir": [0, 0.35, -1],
+     "spread": 0.8,
+     "count": 220,
+     "speed": 15,
+     "seed": 9,
+     "alpha": 0.3
+    },
+    {"id": "emb", "type": "particles", "preset": "embers", "pos": [-69.4, 1.4, 20.4], "t0": 2.06, "stop": 3, "count": 160, "speed": 3},
+    {
+     "id": "flash",
+     "type": "light",
+     "color": "#ffb469",
+     "pos": [-69.4, 2, 21.6],
+     "intensity": {"keys": [[2.05, 0], [2.06, 900], [2.3, 160], [2.7, 0]], "ease": "linear"},
+     "show": [2, 3]
+    },
+    {"id": "guard", "type": "crowd", "rows": 2, "cols": 7, "spacing": [1.5, 1.6], "color": "#4d668f", "pos": [-70, 0, 13], "anim": "block"},
+    {"id": "trees", "type": "scatter", "shape": "tree", "count": 420, "area": [24, 190], "center": [-70, 0, 20], "scale": [1.2, 2.6], "seed": 4},
+    {"id": "grass", "type": "scatter", "shape": "grass", "count": 7000, "area": [0, 26], "center": [-66, 0, 28], "seed": 9}
+   ]
+  },
+  "ruin": {
+   "ground": {"seed": 11, "amp": 9, "flat": 90, "mountains": 900},
+   "look": {
+    "sun": {"el": 12, "az": 250, "shadowRadius": 18, "shadowSize": 4096},
+    "clouds": {"cover": 0.4},
+    "fog": {"density": 0.0006, "sun": 0.6},
+    "grade": {"exposure": 1.6, "contrast": 0.68}
+   },
+   "entities": [
+    {
+     "id": "heap",
+     "type": "physics",
+     "layout": "pile",
+     "count": 190,
+     "brick": [0.75, 0.42, 0.5],
+     "vary": 0.45,
+     "color": "#9d917d",
+     "dur": 7,
+     "seed": 4,
+     "pos": [0, 0, 0],
+     "balls": [{"t": 1.6, "from": [-20, 2.2, 5], "vel": [33, 1.6, -8.2], "radius": 0.4, "density": 12}],
+     "blasts": [{"t": 2.22, "pos": [-0.6, 0.7, 0.4], "force": 6, "radius": 3.4}]
+    },
+    {
+     "id": "puffA",
+     "type": "particles",
+     "preset": "blast",
+     "pos": [-0.4, 0.9, 0.3],
+     "t0": 2.2,
+     "count": 240,
+     "speed": 10,
+     "alpha": 0.5,
+     "dir": [0.7, 0.8, -0.2],
+     "spread": 1
+    },
+    {"id": "puffB", "type": "particles", "preset": "dust", "pos": [0, 0.2, 0], "t0": 2.2, "stop": 3.4, "area": [6, 0.3, 5], "count": 240},
+    {"id": "fire", "type": "particles", "preset": "smoke", "pos": [-9, 0, -14], "count": 320, "size": [1, 6], "life": 8, "alpha": 0.3, "color": "#3f3b38"},
+    {"id": "grass", "type": "scatter", "shape": "grass", "count": 6000, "area": [4, 24], "seed": 9},
+    {"id": "trees", "type": "scatter", "shape": "tree", "count": 300, "area": [40, 220], "seed": 2}
+   ]
+  },
+  "town": {
+   "ground": {"seed": 33, "amp": 13, "scale": 150, "flat": 9, "mountains": 800},
+   "look": {
+    "sun": {"el": 22, "az": 68, "shadowRadius": 40, "shadowSize": 4096, "intensity": 5},
+    "clouds": {"volume": true, "cover": 0.42},
+    "fog": {"density": 0.0003, "uniform": 2e-05, "sun": 0.55},
+    "wind": {"speed": 5, "dir": 120},
+    "grade": {"exposure": 1.6, "contrast": 0.68},
+    "beams": {"dust": 0.0005}
+   },
+   "entities": [
+    {"id": "houses", "type": "scatter", "shape": "house", "count": 60, "area": [19, 105], "scale": [0.85, 1.25], "seed": 5, "avoid": [[-6, -24, 15], [-14, -44, 13]]},
+    {"id": "trees", "type": "scatter", "shape": "tree", "count": 420, "area": [22, 240], "scale": [1.1, 2.4], "seed": 2, "avoid": [[-6, -24, 13]]},
+    {
+     "id": "crowd",
+     "type": "crowd",
+     "rows": 6,
+     "cols": 13,
+     "spacing": [1.25, 1.5],
+     "jitter": 0.4,
+     "armed": false,
+     "color": "#7d6a50",
+     "pos": [0, 0, 4],
+     "rot": 190,
+     "anim": "cheer",
+     "seed": 5
+    },
+    {"id": "kneelers", "type": "crowd", "rows": 1, "cols": 5, "spacing": [1.6, 1], "armed": false, "color": "#4d668f", "pos": [-1, 0, -3.4], "rot": 10, "anim": "kneel"},
+    {"id": "leader", "type": "dummy", "color": "#6d5b8c", "pos": [-1.6, 0, -6.4], "rot": 14, "anim": [{"t": 0, "clip": "idle"}, {"t": 2, "clip": "cheer", "fade": 0.6}]},
+    {"id": "ft0", "type": "flag", "color": "#6d5b8c", "pole": 5, "size": [2.4, 1.4], "attach": {"to": "crowd", "offset": [-8, 0, 1.4]}},
+    {"id": "ft1", "type": "flag", "color": "#6d5b8c", "pole": 5, "size": [2.4, 1.4], "attach": {"to": "crowd", "offset": [8, 0, 1.4]}},
+    {"id": "ch1", "type": "particles", "preset": "smoke", "pos": [24, 5, 30], "count": 150, "size": [0.4, 3], "alpha": 0.22, "speed": 1},
+    {"id": "ch2", "type": "particles", "preset": "smoke", "pos": [-30, 5, 26], "count": 150, "size": [0.4, 3], "alpha": 0.22, "speed": 1, "seed": 8},
+    {"id": "grass", "type": "scatter", "shape": "grass", "count": 8000, "area": [0, 34], "seed": 9}
+   ]
+  }
+ },
+ "shots": [
+  {
+   "name": "Две армии",
+   "set": "field",
+   "at": 7,
+   "dur": 6,
+   "camera": {"pos": {"from": [-86, 20, -10], "to": [-76, 14, -4]}, "look": [0, 0, 0], "lens": 22, "fstop": 11},
+   "text": []
+  },
+  {
+   "name": "Вдоль строя",
+   "set": "field",
+   "at": 8,
+   "dur": 5,
+   "camera": {
+    "type": "path",
+    "target": "blue",
+    "points": [[-50, 1.9, 3.6], [-30, 2.2, 3.1], [-8, 1.7, 3.4], [8, 1.9, 3.8]],
+    "look": {"target": "blue", "points": [[-34, 1.5, 0.2], [-14, 1.5, -0.6], [6, 1.5, -1.4], [22, 1.6, -1]]},
+    "lens": 30,
+    "fstop": 4
+   }
+  },
+  {
+   "name": "Командир",
+   "set": "field",
+   "at": 12.01,
+   "dur": 4.6,
+   "camera": {
+    "pos": {"from": [-60.7, 1.6, -9.9], "to": [-60.3, 1.65, -10.2]},
+    "look": [-52.4, 1.5, -18.6],
+    "focus": {"keys": [[0, "chief"], [2.4, "chief"], [3.6, 30]]},
+    "lens": 36,
+    "fstop": 2,
+    "hand": 0.5
+   }
+  },
+  {
+   "name": "Сшибка",
+   "set": "field",
+   "at": 17.6,
+   "dur": 6,
+   "camera": {
+    "pos": {"from": [-47, 2.6, 3], "to": [-38, 9, -9], "ease": "inout"},
+    "look": {"from": [-24, 1.4, 0], "to": [-16, 0.8, 1]},
+    "lens": 32,
+    "fstop": 5.6,
+    "hand": 0.8,
+    "shake": [{"t": 19, "amp": 1}]
+   }
+  },
+  {
+   "name": "Пролом на склоне",
+   "set": "hill",
+   "dur": 6.6,
+   "speed": {"keys": [[0, 1], [1.9, 1], [2.2, 0.2], [4.4, 0.2], [5.4, 1]]},
+   "transition": {"type": "fade", "dur": 0.6},
+   "camera": {"pos": {"from": [-61.5, 1.5, 34], "to": [-63.2, 2.0, 32.2]}, "look": [-70, 2.5, 20], "lens": 31, "fstop": 5.6, "shake": [{"t": 2.06, "amp": 2, "decay": 4}]}
+  },
+  {
+   "name": "Завал",
+   "set": "ruin",
+   "dur": 5.6,
+   "speed": {"keys": [[0, 1], [2.1, 1], [2.4, 0.3], [4, 0.3], [4.8, 1]]},
+   "camera": {"pos": {"from": [6.6, 1.5, 10.6], "to": [5.6, 1.9, 10]}, "look": [-0.4, 1.3, 0], "lens": 32, "fstop": 4, "shake": [{"t": 2.22, "amp": 1.4, "decay": 4}]}
+  },
+  {
+   "name": "Деревня",
+   "set": "town",
+   "dur": 6.6,
+   "transition": {"type": "dissolve", "dur": 0.8},
+   "camera": {"pos": {"from": [-5, 1.9, -11], "to": [-10, 7, -23], "ease": "inout"}, "look": {"from": [0, 1.6, 2], "to": [2, 2.4, 12]}, "lens": 30, "fstop": 7}
+  }
+ ]
+}

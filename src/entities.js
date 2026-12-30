@@ -69,7 +69,9 @@ const SCATTER = {
   tree: r => mergeGeometries([tint(new THREE.CylinderGeometry(.12, .2, 1.8, 7).translate(0, .9, 0), '#5b4636'), tint(new THREE.ConeGeometry(1.35, 2.8, 9).translate(0, 2.8, 0), '#46603a'), tint(new THREE.ConeGeometry(.95, 2.3, 9).translate(0, 4.3, 0), '#56713f')]),
   rock: r => { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = .7 + .6 * noise2(x * 1.7 + 9 + y, z * 1.7 + 5 - y, 3); p.setXYZ(i, x * k, y * k * .65, z * k); } g.computeVertexNormals(); return tint(g, '#77736c'); },
   grass: r => { const b = []; for (let i = 0; i < 7; i++) { const a = i * 2.4, h = .25 + r() * .3; b.push(tint(new THREE.ConeGeometry(.018, h, 3).rotateX((r() - .5) * .7).translate(Math.cos(a) * .12, h / 2, Math.sin(a) * .12), i % 2 ? '#7c7a3d' : '#5f6a30')); } return mergeGeometries(b); },
-  house: r => mergeGeometries([tint(new THREE.BoxGeometry(5, 3, 7).translate(0, 1.5, 0), '#a39a8c'), tint(new THREE.ConeGeometry(5.1, 2.4, 4).rotateY(Math.PI / 4).scale(.85, 1, 1.1).translate(0, 4.2, 0), '#7b5747')]),
+  house: r => mergeGeometries([tint(new THREE.BoxGeometry(5, 5, 7).translate(0, .5, 0), '#a39a8c'), // стены уходят на два метра в землю: на склоне дом не висит
+    ...[[0, .95, 3.5, 1, 1.9], [-1.6, 1.7, 3.5, .7, .9], [1.6, 1.7, 3.5, .7, .9], [-1.3, 1.7, -3.5, .7, .9], [1.3, 1.7, -3.5, .7, .9]].map(([x, y, z, w, h]) => tint(new THREE.BoxGeometry(w, h, .06).translate(x, y, z), '#3c342c')), ...[-1, 1].flatMap(k => [-1.8, 1.6].map(z => tint(new THREE.BoxGeometry(.06, .9, .7).translate(k * 2.5, 1.7, z), '#3c342c'))),
+    tint(new THREE.ConeGeometry(5.1, 2.4, 4).rotateY(Math.PI / 4).scale(.85, 1, 1.1).translate(0, 4.2, 0), '#7b5747')]),
 };
 
 // ---------- зеркальные поверхности: вода и пол ----------
@@ -157,13 +159,14 @@ export async function buildEntity(d, ctx) {
     }
   } else if (T === 'scatter') { // shape - заготовка движка, src - своя модель или несколько на выбор
     const r = rng(d.seed ?? 3), n = d.count || 200, [r0, r1] = d.area || [30, 200], c = d.center || [0, 0, 0], [s0, s1] = d.scale || [.8, 1.4], o = new THREE.Object3D(), own1 = d.src ? await Promise.all([].concat(d.src).map(q => plant(q, ctx))) : null, shape = own1 ? null : SCATTER[d.shape || 'tree'](r);
-    const spots = Array.from({ length: n }, () => { let x, z, k = 0; do { const a = r() * 2 * Math.PI, q = Math.sqrt(r0 * r0 + r() * (r1 * r1 - r0 * r0)); x = c[0] + Math.cos(a) * q; z = c[2] + Math.sin(a) * q; } while (k++ < 20 && (d.avoid || []).some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)); return [x, z, r() * 7, r()]; });
+    const gap = d.gap ?? (d.shape === 'house' && !d.src ? 9 * s1 : 0), taken = [], near = (x, z) => gap > 0 && taken.some(p => Math.hypot(x - p[0], z - p[1]) < gap); // gap - не ближе стольких метров друг к другу; кому не нашлось места, тот не ставится
+    const spots = Array.from({ length: n }, () => { let x, z, k = 0, bad; do { const a = r() * 2 * Math.PI, q = Math.sqrt(r0 * r0 + r() * (r1 * r1 - r0 * r0)); x = c[0] + Math.cos(a) * q; z = c[2] + Math.sin(a) * q; bad = (d.avoid || []).some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar) || near(x, z); } while (k++ < (gap > 0 ? 60 : 20) && bad); const p = [x, z, r() * 7, r()]; if (gap > 0) { if (bad) return null; taken.push(p); } return p; }).filter(Boolean);
     const put = (m, L, f) => { L.forEach(([x, z, a, k], i) => { o.position.set(x, ctx.heightAt(x, z) - (d.sink ?? .05), z); o.rotation.y = a; o.scale.setScalar(f(k)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; return shadow(m); };
     if (own1) {
       const pick = rng((d.seed ?? 3) + 77), L = own1.map(() => []); spots.forEach(p => L[Math.floor(pick() * own1.length)].push(p)); obj = new THREE.Group(); const [h0, h1] = [].concat(d.height ?? [0, 0]);
       own1.forEach(({ parts, H }, i) => { if (!L[i].length) return; const f = d.height ? k => (h0 + k * ((h1 ?? h0) - h0)) / H : k => s0 + k * (s1 - s0), uni = d.sway > 0 && swayUni(swayOf(H * f(.5), +d.sway)), done = new Map(); for (const p of parts) { const m = put(new THREE.InstancedMesh(p.geo, p.mat, L[i].length), L[i], f); m.castShadow = p.cast; if (uni) swayMesh(m, uni, done); obj.add(m); } });
     } else {
-      const sw = SWAY[d.shape || 'tree'], k = d.sway ?? 1, gSway = sw && k > 0 ? { value: new THREE.Vector3(sw[0] * k, sw[1], sw[2]) } : null; obj = put(new THREE.InstancedMesh(shape, await mat({ color: d.color || '#ffffff', vertexColors: true, grid: false, gSway }), n), spots, k => s0 + k * (s1 - s0));
+      const sw = SWAY[d.shape || 'tree'], k = d.sway ?? 1, gSway = sw && k > 0 ? { value: new THREE.Vector3(sw[0] * k, sw[1], sw[2]) } : null; obj = put(new THREE.InstancedMesh(shape, await mat({ color: d.color || '#ffffff', vertexColors: true, grid: false, gSway }), spots.length), spots, k => s0 + k * (s1 - s0));
       if (gSway) swayShadow(obj, swayUni(gSway)); if (d.shape === 'grass') obj.castShadow = false;
     } own = true;
   } else if (T === 'light') {
@@ -181,8 +184,8 @@ export async function buildEntity(d, ctx) {
     const [x, z] = d.size || [200, 200], boats = T === 'water' ? ctx.boats(d) : [], wake = boats.length ? wakeUniforms() : null, sea = T === 'water' && ctx.water(d.id); mirror = true;
     if (sea.n) { const p = at(0).p, M = seaMesh(d, sea, bedMap(d, p, ctx), ctx.gl, wake || wakeUniforms()); obj = M.mesh; waves = sea.H; own = true; obj.position.fromArray(p); step = t => { M.update(t); if (wake) setWakes(wake, boats, t); }; }
     else { obj = new THREE.Mesh(new THREE.PlaneGeometry(x, z).rotateX(-Math.PI / 2), T === 'water' ? waterMat(d, at, ctx, wake) : floorMat(d)); obj.receiveShadow = true; if (wake) step = t => setWakes(wake, boats, t); }
-  } else if (T === 'particles') { const p = makeParticles(d); obj = p.obj; own = true; step = t => p.update(t, at); lamps = p.lamps; }
-  else if (T === 'physics') { const p = await bakePhysics(d, at(0).p, m => mat(m)); obj = p.obj; own = true; step = t => p.update(t - (d.t0 || 0)); }
+  } else if (T === 'particles') { const p = makeParticles(d, ctx.gl); obj = p.obj; own = true; step = t => p.update(t, at); lamps = p.lamps; }
+  else if (T === 'physics') { const p = await bakePhysics(d, at(0).p, m => mat(m), ctx.heightAt); obj = p.obj; own = true; step = t => p.update(t - (d.t0 || 0)); }
   else throw new Error(`объект ${d.id || '?'}: неизвестный тип "${T}"`);
   if (d.float && !ctx.hulls.has(d)) { const q = d.size || [.6, .6, .6]; ctx.hulls.set(d, T === 'box' || T === 'ramp' ? [q[0], q[2]] : T === 'plane' ? q : T === 'cylinder' || T === 'cone' || T === 'sphere' ? [q[0] * 2, q[0] * 2] : [.6, .6]); }
   if (d.shadow !== undefined && T !== 'light') shadowRule(d.id, obj, d.shadow);

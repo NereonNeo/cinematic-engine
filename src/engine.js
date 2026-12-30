@@ -16,9 +16,17 @@ const rank = o => o.userData.rank ?? 0, nearFirst = (a, b) => a.groupOrder - b.g
 const moves = o => isAnim(o) || (!!o && typeof o === 'object' && Object.values(o).some(moves)); // есть ли внутри анимация
 const STYLES = {
   title: { font: 'serif', size: 104, weight: 600, color: '#f6f1e6', spacing: 14, x: .5, y: .5, align: 'center', upper: true }, subtitle: { font: 'serif', size: 44, weight: 500, color: '#e6dfcf', spacing: 4, x: .5, y: .6, align: 'center' },
-  lower: { font: 'sans', size: 46, weight: 500, color: '#ffffff', spacing: 1, x: .06, y: .84, align: 'left', bar: '#d8a24a' }, caption: { font: 'sans', size: 42, weight: 400, color: '#ffffff', spacing: 0, x: .5, y: .92, align: 'center', plate: 'rgba(0,0,0,.45)' },
+  lower: { font: 'sans', size: 46, weight: 500, color: '#ffffff', spacing: 1, x: .06, y: .84, align: 'left', bar: '#d8a24a' }, caption: { font: 'sans', size: 42, weight: 400, color: '#ffffff', spacing: 0, x: .5, y: .92, align: 'center', plate: 'rgba(0,0,0,.45)', fade: .1, width: .8 },
   label: { font: 'sans', size: 32, weight: 500, color: '#ffffff', spacing: 1, align: 'center', plate: 'rgba(8,10,14,.6)' },
 };
+
+// перенос по словам: строк как можно меньше, длина строк почти равная, предлог не остаётся в конце строки. max - ширина в пикселях
+export function wrap(text, max, width) {
+  return String(text).split('\n').flatMap(line => {
+    if (width(line) <= max) return [line]; const W = line.split(/\s+/).filter(Boolean).reduce((a, w) => { const p = a[a.length - 1]; if (p !== undefined && /^[^\s.,!?;:–—-]{1,2}$/.test(p.split(' ').pop()) && p.length < 14) a[a.length - 1] = p + ' ' + w; else a.push(w); return a; }, []);
+    const fit = m => { const L = [W[0]]; for (const w of W.slice(1)) { const s = L[L.length - 1] + ' ' + w; if (width(s) <= m) L[L.length - 1] = s; else L.push(w); } return L; }; const n = fit(max).length; let a = max / 4, b = max; for (let i = 0; i < 12; i++) { const m = (a + b) / 2; fit(m).length > n || fit(m).some(s => width(s) > m && s.includes(' ')) ? a = m : b = m; } return fit(b);
+  });
+}
 
 export class Engine {
   constructor(canvas, o = {}) {
@@ -62,7 +70,10 @@ export class Engine {
       swell: (x, z, t) => { const s = pools.length && ctx.water(); return s ? s.ride({}, [2.5, 6], x, z, 0, 0, 0, t).y - s.y : 0; },
       boats: w => list.filter(d => d.float?.wake && (d.float.on ?? pools[0].id) === w.id).map(d => { const calm = { ...d, float: undefined, abs: true }; return { k: t => (d.show && (t < d.show[0] || t >= (d.show[1] ?? 1e9)) ? 0 : +d.float.wake), size: () => d.float.size || ctx.hulls.get(d) || [2, 5], rest: t => placeAt(calm, t, ctx), now: t => ctx.placeOf(d.id, t) }; }),
     };
-    const entities = await Promise.all(list.map(d => buildEntity(d, ctx))); entities.forEach(e => world.scene.add(e.obj)); let k = 0; world.scene.traverse(o => { o.userData.rank = k++; }); return { id, def, world, ctx, entities };
+    const entities = await Promise.all(list.map(d => buildEntity(d, ctx))); entities.forEach(e => world.scene.add(e.obj)); let k = 0; world.scene.traverse(o => {
+      o.userData.rank = k++; // у толпы, обломков и персонажей three запоминает центр при первой отрисовке и по нему решает, что рисовать раньше: порядок зависел бы от того, с какого кадра начали
+      if (o.isSkinnedMesh || (o.isInstancedMesh && o.instanceMatrix.usage === THREE.DynamicDrawUsage)) o.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+    }); return { id, def, world, ctx, entities };
   }
   async rebuild(id) { this.curves.clear(); const s = this.sets.get(id); this.sets.delete(id); if (s) (await s.catch(() => null))?.world.dispose(); this.retime(); }
   forget() { this.curves.clear(); this.clouds.clear(); this.env.clear(); } // выбросить всё накопленное: следующий кадр считается с нуля
@@ -116,7 +127,7 @@ export class Engine {
     const S = { ...STYLES[x.style || 'title'], ...(this.channel.text?.[x.style || 'title'] || {}), ...x }, f = S.fade ?? .5, a = alpha * Math.min(smooth(t0, t0 + f, t), 1 - smooth(t1 - f, t1, t)); if (a <= 0) return;
     const g = this.g, k = this.H / 1080, z = S.size * k; let X = S.x * this.W, Y = S.y * this.H;
     if (S.on !== undefined) { const p = typeof S.on === 'string' ? ctx.placeOf(S.on, st).p : [S.on[0], S.on[1] + ctx.heightAt(S.on[0], S.on[2]), S.on[2]], v = new THREE.Vector3(p[0], p[1] + (S.up ?? 2.2), p[2]).project(this.cam); if (v.z > 1) return; X = (v.x + 1) / 2 * this.W; Y = (this.H - this.vh) / 2 + (1 - v.y) / 2 * this.vh; if (X < 0 || X > this.W) return; const m = z * 1.1, top = (this.H - this.vh) / 2; Y = clamp(Y, top + m, top + this.vh - m); }
-    g.save(); g.globalAlpha = a; g.font = `${S.weight} ${z}px "cine-${S.font}", sans-serif`; g.letterSpacing = (S.spacing + (S.style === undefined || S.style === 'title' ? 5 * (t - t0) / (t1 - t0) : 0)) * k + 'px'; g.textAlign = S.align; g.textBaseline = 'middle'; const L = String(S.upper ? S.text.toUpperCase() : S.text).split('\n'), lh = z * 1.25;
+    g.save(); g.globalAlpha = a; g.font = `${S.weight} ${z}px "cine-${S.font}", sans-serif`; g.letterSpacing = (S.spacing + (S.style === undefined || S.style === 'title' ? 5 * (t - t0) / (t1 - t0) : 0)) * k + 'px'; g.textAlign = S.align; g.textBaseline = 'middle'; const sp = g.letterSpacing; if (S.style === undefined || S.style === 'title') g.letterSpacing = (S.spacing + 5) * k + 'px'; const L = wrap(S.upper ? S.text.toUpperCase() : S.text, (S.width ?? .94) * this.W, s => g.measureText(s).width), lh = z * 1.25; g.letterSpacing = sp; if (S.on === undefined) Y = Math.min(Y, this.H * .972 - z * .68 - (L.length - 1) / 2 * lh); // длинная подпись растёт вверх, а не за край кадра
     L.forEach((s, j) => { const y = Y + (j - (L.length - 1) / 2) * lh, w = g.measureText(s).width; if (S.plate) { g.fillStyle = S.plate; g.fillRect(X - (S.align === 'center' ? w / 2 : 0) - z * .4, y - z * .68, w + z * .8, z * 1.32); } g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = z * .25; g.fillStyle = S.color; g.fillText(s, X + (S.align === 'center' ? S.spacing * k / 2 : 0), y); g.shadowBlur = 0; });
     if (S.bar) { g.fillStyle = S.bar; g.fillRect(X - z * .5, Y - lh * L.length / 2, z * .1, lh * L.length); } g.restore();
   }
