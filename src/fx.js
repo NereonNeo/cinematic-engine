@@ -37,6 +37,7 @@ void main(){
     else c = src + yawed((r.xyz - vec3(0.5, 0.0, 0.5))*uArea, yaw) + (yawed(uDir, yaw) + uSpread*vec3(cos(a)*u, 0.0, sin(a)*u))*uSpeed*(0.6 + 0.8*q.x)*age;
     c += vel*(1.0 - exp(-1.6*age))/1.6 - vec3(0.0, 0.5*uGrav*age*age, 0.0) + uWind*age*(0.4 + 0.6*k) + uTurb*k*vec3(sin(age*1.7 + q.y*20.0), 0.4*sin(age*1.3 + q.z*20.0), cos(age*1.5 + q.w*20.0)); size = mix(uSize.x, uSize.y, sqrt(k))*(0.7 + 0.6*q.y);
     alive *= smoothstep(0.0, uMode > 1.5 ? 0.015 : 0.12, k)*(1.0 - smoothstep(0.45, 1.0, k));
+    alive *= smoothstep(0.1, 0.1 + min(size, 3.0), -(viewMatrix*vec4(c, 1.0)).z); // клуб, летящий в объектив, тает заранее: иначе он пропадал бы за один кадр и картинка мигала
   }
   vec3 R = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), Up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   if (uStretch > 1.0) { Up = normalize(uWind - vec3(0.0, uFall, 0.0)); R = normalize(cross(Up, c - cameraPosition)); }
@@ -44,11 +45,12 @@ void main(){
 }`;
 const FRAG = /* glsl */`
 varying vec2 vQ; varying float vA, vK, vSeed, vSize; varying vec3 vWP; uniform vec3 uC1, uC2; uniform float uAlpha, uGlow, uMode, uFlash, uT; ${ATMO}
-uniform int uLampN; uniform vec4 uLampP[${NL}], uLampD[${NL}]; uniform vec3 uLampC[${NL}]; uniform float uLampE[${NL}];
+uniform int uLampN; uniform float uLit; uniform vec4 uLampP[${NL}], uLampD[${NL}]; uniform vec3 uLampC[${NL}]; uniform float uLampE[${NL}];
 // свет ламп и огня в дыму и каплях: в сторону от лампы рассеивается сильнее, поэтому дым перед огнём ярче
 vec3 lampLight(){ vec3 s = vec3(0.0), v = normalize(cameraPosition - vWP); for (int i = 0; i < uLampN; i++) { vec3 d = vWP - uLampP[i].xyz; float r2 = dot(d, d), r = sqrt(r2), f = 1.0/max(r2, 0.12 + 0.10*vSize*vSize); d /= max(r, 1e-3);
     if (uLampP[i].w > 0.0) { float q = r/uLampP[i].w; q *= q; q = clamp(1.0 - q*q, 0.0, 1.0); f *= q*q; } if (uLampD[i].w > -1.5) f *= smoothstep(uLampD[i].w, uLampE[i], dot(d, uLampD[i].xyz));
-    float m = dot(d, v); s += uLampC[i]*f*(0.55 + 0.35*m + 0.6*m*m*step(0.0, m)); } return s*0.3183; }
+    float m = dot(d, v); s += uLampC[i]*f*(0.55 + 0.35*m + 0.6*m*m*step(0.0, m)); }
+  s *= 0.3183*uLit; return s/(1.0 + max(s.r, max(s.g, s.b))/3.0); } // предел: густой дым сам заслоняет вспышку внутри себя, без него середина выгорает добела
 void main(){
   float d = length(vQ); if (d > 1.0) discard; float a = 1.0 - smoothstep(0.35, 1.0, d);
   if (uMode < 0.5 || uMode > 1.5) a *= mix(1.0, smoothstep(0.22, 0.75, aF(vQ*1.3 + vSeed*60.0 + vK*0.8, 3)), uGlow > 8.0 ? 0.0 : 0.85);
@@ -57,16 +59,16 @@ void main(){
   gl_FragColor = vec4(uGlow > 0.0 ? c : min(atmoApply(c, vWP, cameraPosition), vec3(14.0)), a);
 }`;
 
-// trail: false - частицы едут вместе с источником; inherit - какую долю его скорости уносит частица; gravity - м/с², для брызг
+// trail: false - частицы едут вместе с источником; lit - сколько света ламп они берут, 0 - нисколько; inherit - какую долю его скорости уносит частица; gravity - м/с², для брызг
 export function makeParticles(d) {
-  const p = { mode: 0, life: 4, speed: 1, spread: .5, turb: 0, fall: 0, stretch: 1, drag: 2, wind: [0, 0, 0], area: [.4, .1, .4], dir: [0, 1, 0], glow: 0, flash: 0, gravity: 0, inherit: 0, ...PRESETS[d.preset || 'smoke'], ...d };
+  const p = { mode: 0, life: 4, speed: 1, spread: .5, turb: 0, fall: 0, stretch: 1, drag: 2, wind: [0, 0, 0], area: [.4, .1, .4], dir: [0, 1, 0], glow: 0, flash: 0, gravity: 0, inherit: 0, lit: 1, ...PRESETS[d.preset || 'smoke'], ...d };
   if (!PRESETS[d.preset || 'smoke']) throw new Error('нет пресета частиц: ' + d.preset);
   const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1)), r = rng(d.seed ?? 5), s = new Float32Array(p.count * 4).map(r); g.instanceCount = p.count; g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(s, 4));
   const c = x => { const k = new THREE.Color(x); return { value: new THREE.Vector3(k.r, k.g, k.b) }; }, v = a => ({ value: new THREE.Vector3(...a) }), f = x => ({ value: x }), L = m => ({ value: Array.from({ length: NL }, m) });
   const moving = p.trail !== false && p.mode !== 1 && !!(d.path || d.attach || d.float || isAnim(d.pos)), T0 = p.t0 ?? (p.mode === 0 ? -p.life * 2 : 0), n = NS + 3, way = new THREE.DataTexture(new Float32Array(n * 4), n, 1, THREE.RGBAFormat, THREE.FloatType), dt = p.life / NS, seen = new Map();
   const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: p.glow ? THREE.AdditiveBlending : THREE.NormalBlending,
     uniforms: { ...U, uT: f(0), uMode: f(p.mode), uLife: f(p.life), uSpeed: f(p.speed), uSpread: f(p.spread), uTurb: f(p.turb), uFall: f(p.fall), uStretch: f(p.stretch), uDrag: f(p.drag), uStop: f(p.stop !== undefined ? p.stop - (p.t0 || 0) : 1e9), uGrav: f(p.gravity), uSize: { value: new THREE.Vector2(...p.size) }, uPos: v([0, 0, 0]), uArea: v(p.mode === 2 && !d.area ? [0, 0, 0] : p.area), uWind: v(p.wind), uDir: v(p.dir), uC1: c(p.color), uC2: c(p.color2), uAlpha: f(p.alpha), uGlow: f(p.glow), uFlash: f(p.flash),
-      tWay: f(way), uWay: { value: new THREE.Vector4(0, dt, 0, p.inherit) }, uYaw: f(0), uLampN: f(0), uLampP: L(() => new THREE.Vector4()), uLampD: L(() => new THREE.Vector4()), uLampC: L(() => new THREE.Vector3()), uLampE: L(() => 0) } });
+      tWay: f(way), uWay: { value: new THREE.Vector4(0, dt, 0, p.inherit) }, uYaw: f(0), uLampN: f(0), uLit: f(p.lit), uLampP: L(() => new THREE.Vector4()), uLampD: L(() => new THREE.Vector4()), uLampC: L(() => new THREE.Vector3()), uLampE: L(() => 0) } });
   const mesh = new THREE.Mesh(g, m), u = m.uniforms; mesh.frustumCulled = false; mesh.renderOrder = p.glow ? 11 : 10; m.addEventListener('dispose', () => way.dispose());
   return { obj: mesh, update(t, place) {
     const x = t - T0, e = place(moving && p.mode === 2 ? T0 : t); u.uT.value = x; u.uPos.value.fromArray(e.p); u.uYaw.value = e.yaw; u.uAlpha.value = val(p.alpha, t) ?? 1; mesh.userData.at = e.p;
@@ -76,7 +78,7 @@ export function makeParticles(d) {
       u.uWay.value.set(j * dt, dt, n, p.inherit); way.needsUpdate = true;
     } else if (moving) { const h = .05, a = place(T0 - h).p, b = place(T0 + h).p, A = way.image.data; A.set([...e.p, e.yaw, ...e.p.map((q, i) => q + (b[i] - a[i]) / 2 / h * dt), e.yaw]); u.uWay.value.set(0, 1e6, 2, p.inherit * 1e6 / dt); way.needsUpdate = true; } // взрыв остаётся там, где случился
   }, lamps(list, cam) { // ближние и яркие лампы площадки
-    if (p.glow) return; const o = p.mode === 1 ? cam : mesh.userData.at, L = list.map(l => ({ l, k: l.intensity / (1 + (l.x - o[0]) ** 2 + (l.y - o[1]) ** 2 + (l.z - o[2]) ** 2) })).sort((a, b) => b.k - a.k).slice(0, NL); u.uLampN.value = L.length;
+    if (p.glow || !p.lit) return; const o = p.mode === 1 ? cam : mesh.userData.at, L = list.map(l => ({ l, k: l.intensity / (1 + (l.x - o[0]) ** 2 + (l.y - o[1]) ** 2 + (l.z - o[2]) ** 2) })).sort((a, b) => b.k - a.k).slice(0, NL); u.uLampN.value = L.length;
     L.forEach(({ l }, i) => { u.uLampP.value[i].set(l.x, l.y, l.z, l.range); u.uLampC.value[i].set(...l.color).multiplyScalar(l.intensity); u.uLampD.value[i].set(...l.dir, l.cos); u.uLampE.value[i] = l.edge; });
   } };
 }
